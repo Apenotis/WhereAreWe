@@ -906,8 +906,8 @@
     <Compile Include="Games\Might_and_Magic\MMSpots.cs" />
     <Compile Include="Tests.cs" />
     <Compile Include="Undo.cs" />
-    <Compile Include="Win32\KeyboardHook.cs" />
-    <Compile Include="Win32\Win32.cs" />
+    <Compile Include="LowLevel\KeyboardHook.cs" />
+    <Compile Include="LowLevel\Win32.cs" />
     <Compile Include="Games\Wizardry_1\Wiz1MemoryHacker.cs" />
     <Compile Include="Games\Wizardry_4\Wiz4Character.cs" />
     <Compile Include="Games\Wizardry_5\Wiz5SpellList.cs" />
