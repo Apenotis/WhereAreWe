@@ -40,9 +40,10 @@
             // 
             // pbIcon
             // 
-            this.pbIcon.Location = new System.Drawing.Point(12, 12);
+            this.pbIcon.Location = new System.Drawing.Point(18, 18);
+            this.pbIcon.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.pbIcon.Name = "pbIcon";
-            this.pbIcon.Size = new System.Drawing.Size(48, 48);
+            this.pbIcon.Size = new System.Drawing.Size(72, 74);
             this.pbIcon.TabIndex = 0;
             this.pbIcon.TabStop = false;
             // 
@@ -50,9 +51,10 @@
             // 
             this.btnOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.btnOK.DialogResult = System.Windows.Forms.DialogResult.OK;
-            this.btnOK.Location = new System.Drawing.Point(205, 160);
+            this.btnOK.Location = new System.Drawing.Point(308, 246);
+            this.btnOK.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.btnOK.Name = "btnOK";
-            this.btnOK.Size = new System.Drawing.Size(75, 23);
+            this.btnOK.Size = new System.Drawing.Size(112, 35);
             this.btnOK.TabIndex = 1;
             this.btnOK.Text = "&OK";
             this.btnOK.UseVisualStyleBackColor = true;
@@ -61,9 +63,10 @@
             // 
             this.label1.AutoSize = true;
             this.label1.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(66, 12);
+            this.label1.Location = new System.Drawing.Point(99, 18);
+            this.label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(113, 20);
+            this.label1.Size = new System.Drawing.Size(169, 29);
             this.label1.TabIndex = 2;
             this.label1.Text = "Where Are We";
             // 
@@ -71,9 +74,10 @@
             // 
             this.labelVersion.AutoSize = true;
             this.labelVersion.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.labelVersion.Location = new System.Drawing.Point(66, 40);
+            this.labelVersion.Location = new System.Drawing.Point(99, 62);
+            this.labelVersion.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.labelVersion.Name = "labelVersion";
-            this.labelVersion.Size = new System.Drawing.Size(92, 20);
+            this.labelVersion.Size = new System.Drawing.Size(140, 29);
             this.labelVersion.TabIndex = 2;
             this.labelVersion.Text = "Version x.xx";
             // 
@@ -81,11 +85,12 @@
             // 
             this.label3.AutoSize = true;
             this.label3.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label3.Location = new System.Drawing.Point(8, 92);
+            this.label3.Location = new System.Drawing.Point(12, 142);
+            this.label3.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.label3.Name = "label3";
-            this.label3.Size = new System.Drawing.Size(237, 20);
+            this.label3.Size = new System.Drawing.Size(355, 29);
             this.label3.TabIndex = 2;
-            this.label3.Text = "Copyright © 2020 EDV Software";
+            this.label3.Text = "Copyright © 2024 EDV Software";
             // 
             // tbAddress
             // 
@@ -93,20 +98,21 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.tbAddress.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.tbAddress.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbAddress.Location = new System.Drawing.Point(12, 120);
+            this.tbAddress.Location = new System.Drawing.Point(18, 185);
+            this.tbAddress.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.tbAddress.Name = "tbAddress";
             this.tbAddress.ReadOnly = true;
-            this.tbAddress.Size = new System.Drawing.Size(268, 19);
+            this.tbAddress.Size = new System.Drawing.Size(402, 28);
             this.tbAddress.TabIndex = 3;
             this.tbAddress.Text = "wherearewe@lockscroll.com";
             // 
             // AboutForm
             // 
             this.AcceptButton = this.btnOK;
-            this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
+            this.AutoScaleDimensions = new System.Drawing.SizeF(9F, 20F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnOK;
-            this.ClientSize = new System.Drawing.Size(292, 195);
+            this.ClientSize = new System.Drawing.Size(438, 300);
             this.Controls.Add(this.tbAddress);
             this.Controls.Add(this.label3);
             this.Controls.Add(this.labelVersion);
@@ -116,6 +122,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.KeyPreview = true;
+            this.Margin = new System.Windows.Forms.Padding(4, 5, 4, 5);
             this.MaximizeBox = false;
             this.Name = "AboutForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;

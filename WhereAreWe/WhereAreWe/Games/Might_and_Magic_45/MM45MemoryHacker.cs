@@ -337,6 +337,7 @@ namespace WhereAreWe
 
         public const int DarksideScriptCorrection = 0x3c000;    // ???
         public const int WoXCDR = 814645;                       // "CD-R" if this is the full-voice version
+        public const int exodosWoXCDR = 814805;                 // Alternate location of the "CD-R" string in the version that comes with eXoDOS
 
         public static MemoryGuess[] Guesses { get { return Global.MemoryGuesses.Guesses[GameNames.MightAndMagic45]; } }
     }
@@ -1836,9 +1837,15 @@ namespace WhereAreWe
         private bool IsVoiceVersion()
         {
             byte[] bytes = new byte[4];
-            if (!ReadOffset(MM45Memory.WoXCDR, bytes))
-                return false;
-            return Global.Compare(bytes, new byte[] { 0x43, 0x44, 0x2D, 0x52 });  // "CD-R"
+            // Try a few different known locations
+            foreach (int offset in new uint[] { MM45Memory.WoXCDR, MM45Memory.exodosWoXCDR })
+            {
+                if (!ReadOffset(offset, bytes))
+                    continue;
+                if (Global.Compare(bytes, new byte[] { 0x43, 0x44, 0x2D, 0x52 }))  // "CD-R"
+                    return true;
+            }
+            return false;
         }
 
         protected override void OnReinitialized(EventArgs e)
