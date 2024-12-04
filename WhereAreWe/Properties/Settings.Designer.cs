@@ -2317,5 +2317,17 @@ namespace WhereAreWe.Properties {
                 this["UseExtendedWindowRect"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool ForceAutoSwitchSheets {
+            get {
+                return ((bool)(this["ForceAutoSwitchSheets"]));
+            }
+            set {
+                this["ForceAutoSwitchSheets"] = value;
+            }
+        }
     }
 }

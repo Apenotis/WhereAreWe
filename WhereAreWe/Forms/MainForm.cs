@@ -6780,12 +6780,12 @@ namespace WhereAreWe
 
             if (CurrentSheet != null)
             {
-                if (m_hacker.IsGameFocused || m_bOverrideAutoSwitch)
+                if (m_hacker.IsGameFocused || m_bOverrideAutoSwitch || Properties.Settings.Default.ForceAutoSwitchSheets)
                 {
                     if (Properties.Settings.Default.AutoSwitchSheets &&
-                        info.MapIndex != CurrentSheet.GameMapIndex &&
+                        info.MapIndex != CurrentSheet.GameMapIndex && (
                         (!CurrentSheet.IsLegend || m_iLegendHoldIndex == -1) &&
-                        !bLoadingMap)
+                        !bLoadingMap) || Properties.Settings.Default.ForceAutoSwitchSheets)
                     {
                         m_bOverrideAutoSwitch = false;
                         GotoGameMapIndexSheet(info.MapIndex);

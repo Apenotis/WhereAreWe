@@ -150,6 +150,7 @@ namespace WhereAreWe
             Properties.Settings.Default.DefaultZoom = (int) nudDefaultZoom.Value;
             Properties.Settings.Default.DefaultMapSize = new System.Drawing.Size((int) nudDefaultMapWidth.Value, (int) nudDefaultMapHeight.Value);
             Properties.Settings.Default.AutoSwitchSheets = cbAutoSwitchSheets.Checked;
+            Properties.Settings.Default.ForceAutoSwitchSheets = cbForceAutoSwitchSheets.Checked;
             Properties.Settings.Default.Game = ((CurrentGameName)comboCurrentGame.SelectedItem).Game;
             Properties.Settings.Default.YouAreHereOpacity = (int)nudYouAreHereOpacity.Value;
             Properties.Settings.Default.TreasureOpacity = (int)nudOpacityTreasure.Value;
@@ -446,6 +447,7 @@ namespace WhereAreWe
             nudDefaultMapHeight.Value = Properties.Settings.Default.DefaultMapSize.Height;
             SetGameIndex(comboCurrentGame, Properties.Settings.Default.Game);
             cbAutoSwitchSheets.Checked = Properties.Settings.Default.AutoSwitchSheets;
+            cbForceAutoSwitchSheets.Checked = Properties.Settings.Default.ForceAutoSwitchSheets;
             nudYouAreHereOpacity.Value = Properties.Settings.Default.YouAreHereOpacity;
             cbEnableMemoryWrite.Checked = Properties.Settings.Default.EnableMemoryWrite;
             cbHideUnvisitedSquares.Checked = Properties.Settings.Default.HideUnvisitedSquares;
