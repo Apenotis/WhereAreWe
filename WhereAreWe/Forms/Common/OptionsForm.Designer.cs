@@ -100,7 +100,6 @@
             this.pbMonsters3 = new System.Windows.Forms.PictureBox();
             this.pbMonsters2 = new System.Windows.Forms.PictureBox();
             this.pbMonsters1 = new System.Windows.Forms.PictureBox();
-            this.pbYouAreHereDirectionless = new System.Windows.Forms.PictureBox();
             this.pbYouAreHere = new System.Windows.Forms.PictureBox();
             this.label65 = new System.Windows.Forms.Label();
             this.label13 = new System.Windows.Forms.Label();
@@ -304,7 +303,6 @@
             this.tbScriptsDumpFile = new System.Windows.Forms.TextBox();
             this.label29 = new System.Windows.Forms.Label();
             this.label28 = new System.Windows.Forms.Label();
-            this.pbYouAreHereDirectionless = new System.Windows.Forms.PictureBox();
             this.cbEnableNotifications = new System.Windows.Forms.CheckBox();
             this.cbForceAutoSwitchSheets = new System.Windows.Forms.CheckBox();
             this.cmTitles.SuspendLayout();
@@ -329,7 +327,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters3)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters2)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters1)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.pbYouAreHereDirectionless)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbYouAreHere)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.nudPollingSpeed)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.nudMaxUndoActions)).BeginInit();
@@ -1234,14 +1231,6 @@
             this.pbMonsters1.TabIndex = 6;
             this.pbMonsters1.TabStop = false;
             // 
-            // pbYouAreHereDirectionless
-            // 
-            this.pbYouAreHereDirectionless.Location = new System.Drawing.Point(290, 86);
-            this.pbYouAreHereDirectionless.Name = "pbYouAreHereDirectionless";
-            this.pbYouAreHereDirectionless.Size = new System.Drawing.Size(32, 32);
-            this.pbYouAreHereDirectionless.TabIndex = 6;
-            this.pbYouAreHereDirectionless.TabStop = false;
-            // 
             // pbYouAreHere
             // 
             this.pbYouAreHere.Location = new System.Drawing.Point(252, 86);
@@ -1963,9 +1952,6 @@
             // tpPlay
             // 
             this.tpPlay.Controls.Add(this.cbForceAutoSwitchSheets);
-            this.tpPlay.Controls.Add(this.pbSpoilerColor);
-            this.tpPlay.Controls.Add(this.cbHideSpoilers);
-            this.tpPlay.Controls.Add(this.cbShowItemIcons);
             this.tpPlay.Controls.Add(this.label73);
             this.tpPlay.Controls.Add(this.label72);
             this.tpPlay.Controls.Add(this.nudSkipIntroTimingTweak);
@@ -1992,37 +1978,6 @@
             this.tpPlay.TabIndex = 3;
             this.tpPlay.Text = "Play";
             this.tpPlay.UseVisualStyleBackColor = true;
-            // 
-            // pbSpoilerColor
-            // 
-            this.pbSpoilerColor.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-            this.pbSpoilerColor.Location = new System.Drawing.Point(335, 291);
-            this.pbSpoilerColor.Name = "pbSpoilerColor";
-            this.pbSpoilerColor.Size = new System.Drawing.Size(32, 16);
-            this.pbSpoilerColor.TabIndex = 21;
-            this.pbSpoilerColor.TabStop = false;
-            this.pbSpoilerColor.Click += new System.EventHandler(this.pbSpoilerColor_Click);
-            // 
-            // cbHideSpoilers
-            // 
-            this.cbHideSpoilers.AutoSize = true;
-            this.cbHideSpoilers.Location = new System.Drawing.Point(6, 291);
-            this.cbHideSpoilers.Name = "cbHideSpoilers";
-            this.cbHideSpoilers.Size = new System.Drawing.Size(330, 17);
-            this.cbHideSpoilers.TabIndex = 22;
-            this.cbHideSpoilers.Text = "Hide &notes that are surrounded by «spoiler tags» using this color:";
-            this.cbHideSpoilers.UseVisualStyleBackColor = true;
-            // 
-            // cbShowItemIcons
-            // 
-            this.cbShowItemIcons.AutoSize = true;
-            this.cbShowItemIcons.Location = new System.Drawing.Point(6, 271);
-            this.cbShowItemIcons.Name = "cbShowItemIcons";
-            this.cbShowItemIcons.Size = new System.Drawing.Size(419, 17);
-            this.cbShowItemIcons.TabIndex = 21;
-            this.cbShowItemIcons.Text = "&Show item icons on maps (for games with items that can exist outside of inventor" +
-    "ies)";
-            this.cbShowItemIcons.UseVisualStyleBackColor = true;
             // 
             // label73
             // 
@@ -3690,14 +3645,6 @@
             this.label28.TabIndex = 0;
             this.label28.Text = "\"Copy Location\" format:";
             // 
-            // pbYouAreHereDirectionless
-            // 
-            this.pbYouAreHereDirectionless.Location = new System.Drawing.Point(290, 86);
-            this.pbYouAreHereDirectionless.Name = "pbYouAreHereDirectionless";
-            this.pbYouAreHereDirectionless.Size = new System.Drawing.Size(32, 32);
-            this.pbYouAreHereDirectionless.TabIndex = 6;
-            this.pbYouAreHereDirectionless.TabStop = false;
-            // 
             // cbEnableNotifications
             // 
             this.cbEnableNotifications.AutoSize = true;
@@ -3763,7 +3710,6 @@
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters3)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters2)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbMonsters1)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.pbYouAreHereDirectionless)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.pbYouAreHere)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.nudPollingSpeed)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.nudMaxUndoActions)).EndInit();
