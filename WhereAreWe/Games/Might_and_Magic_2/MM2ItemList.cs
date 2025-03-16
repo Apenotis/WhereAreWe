@@ -1142,7 +1142,7 @@ namespace WhereAreWe
                 case MM2ItemType.Helmet:
                 case MM2ItemType.Armor:
                 case MM2ItemType.Shield:
-                    return CompareValues(EquipBonusValue, mm2Item.EquipBonusValue, ArmorClass, mm2Item.ArmorClass);
+                    return CompareValues(EquipBonusValue, mm2Item.EquipBonusValue, ArmorClass, mm2Item.ArmorClass, BonusValue, mm2Item.BonusValue);
                 case MM2ItemType.Missile:
                 case MM2ItemType.OneHandedMelee:
                 case MM2ItemType.TwoHandedMelee:
