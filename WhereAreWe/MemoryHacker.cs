@@ -4190,17 +4190,16 @@ namespace WhereAreWe
             byte[] byteSearch = MainSearch;
             MemoryGuess[] baseGuesses = Guesses;
 
-            // Check +/- 32 bytes and +/- 368 of each guess too; some of the SVN builds seem to be arbitrarily off by that many bytes
+            // Check +/- a few different offsets; some of the miscellaneous DOSBox builds seem to be arbitrarily off by that many bytes
             List<MemoryGuess> guesses = new List<MemoryGuess>(baseGuesses.Length * 7);
             for (int i = 0; i < baseGuesses.Length; i++)
             {
                 guesses.Add(baseGuesses[i]);
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index - 32));
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index + 32));
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index - 96));
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index + 96));
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index - 368));
-                guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index + 368));
+                foreach (uint iAlt in new uint[] { 10, 22, 32, 96, 368, 528 })
+                {
+                    guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index - iAlt));
+                    guesses.Add(new MemoryGuess(baseGuesses[i].BlockLength, baseGuesses[i].Index + iAlt));
+                }
             }
 
             m_bufferBytes = new byte[m_bufferSize];
