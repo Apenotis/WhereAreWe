@@ -8,7 +8,16 @@ Windows-Begleitprogramm für klassische Rollenspiele mit Automapping. Dieser For
 
 Beim ersten Start ein Spiel und den Emulator wählen. Das Profil wird gespeichert. Das Spiel separat im Emulator starten. Im Menü „Spiel“ lässt sich das Profil später ändern. Die Programmoberfläche ist zwischen Deutsch und Englisch umschaltbar.
 
-Automapping, Fensteranpassung, Kartenbuch, Gruppenübersicht und Reisespiegel sind im [Änderungsprotokoll](WhereAreWe/Extensions/Aenderungen.de.html) beschrieben. Für eine Übersicht der Einrichtung und optionalen Kartenbilder siehe die [Hilfe](WhereAreWe/Extensions/Hilfe.de.html). Eigene Spieldateien und der Emulator werden vorausgesetzt. Kampfzauber und Bonusinsel wurden in diesem Fork noch nicht live geprüft.
+| Emulator | Getestete Spielversionen |
+| --- | --- |
+| ScummVM 2026.4.0, Windows x64 | World of Xeen für DOS auf Deutsch und Englisch |
+| DOSBox 0.74-3 | Englisches World of Xeen mit und ohne Sprachausgabe. Die geprüfte deutsche DOS-Ausgabe unterstützt unter anderem Automapping, Gruppenanzeige und Kartenbearbeitung. |
+
+- **Automapping** zeichnet erkundete Felder auf. Die Karte passt sich an die Fenstergröße an und kann auf einen zweiten Bildschirm verschoben werden.
+- **Reisespiegel** zeigt Hinweise zum Reiseziel und überträgt den Zielnamen auf Klick für die geprüften deutschen und englischen ScummVM-Ausgaben.
+- **Kartenbuch und Gruppe** bieten Kartennotizen, eine automatische Sicherung sowie Übersichten zu Charakteren, Inventar und Aufgaben.
+
+Weitere Details stehen im [Änderungsprotokoll](WhereAreWe/Extensions/Aenderungen.de.html) beschrieben. Für eine Übersicht der Einrichtung und optionalen Kartenbilder siehe die [Hilfe](WhereAreWe/Extensions/Hilfe.de.html). Eigene Spieldateien und der Emulator werden vorausgesetzt. Kampfzauber und Bonusinsel wurden in diesem Fork noch nicht live geprüft.
 
 Zum Kompilieren auf Windows die Projektmappe WhereAreWe.sln in Visual Studio mit .NET-Desktopentwicklung und dem .NET Framework 4.8 Developer Pack öffnen. Das Projekt WhereAreWe als Release für x64 erstellen.
 
@@ -18,7 +27,16 @@ Windows companion app with automapping for classic RPGs. This fork of Eric VanHe
 
 Choose your game and emulator on first launch. WhereAreWe saves your profile. Start the game separately in the emulator. Use the Game menu to switch profiles later. The interface can be switched between English and German.
 
-See the [changelog](WhereAreWe/Extensions/Changes.en.html) for automapping, fit-to-window maps, map books, party information, and travel mirrors. The [help](WhereAreWe/Extensions/Help.en.html) covers setup and optional map backgrounds. Bring your own game files and emulator. Combat spells and the bonus island are pending live verification in this fork.
+| Emulator | Tested game editions |
+| --- | --- |
+| ScummVM 2026.4.0, Windows x64 | German and English World of Xeen for DOS |
+| DOSBox 0.74-3 | English World of Xeen with and without voiced audio. The tested German DOS edition supports automapping, party information, and map editing. |
+
+- **Automapping** tracks explored tiles. The map fits its window and can be moved to a second monitor.
+- **Travel mirrors** show destination details and enter the selected destination in the tested German and English ScummVM editions.
+- **Map book and party tools** provide map notes, automatic backups, and views for characters, inventory, and quests.
+
+See the [changelog](WhereAreWe/Extensions/Changes.en.html) for the full list. The [help](WhereAreWe/Extensions/Help.en.html) covers setup and optional map backgrounds. Bring your own game files and emulator. Combat spells and the bonus island are pending live verification in this fork.
 
 To build on Windows, open WhereAreWe.sln in Visual Studio with the .NET desktop development workload and the .NET Framework 4.8 Developer Pack. Build the WhereAreWe project in Release for x64.
 
