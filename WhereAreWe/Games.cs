@@ -44,6 +44,7 @@ namespace WhereAreWe
         Ultima2,
         Ultima3,
         DOSBox,
+        EyeOfTheBeholder1,
         Last
     }
 
@@ -94,6 +95,7 @@ namespace WhereAreWe
                 case GameNames.Ultima2: return "Ultima2";
                 case GameNames.Ultima3: return "Ultima3";
                 case GameNames.DOSBox: return "DOSBox";
+                case GameNames.EyeOfTheBeholder1: return "EyeOfTheBeholder1";
                 default: return String.Format("{0}", game);
             }
         }
@@ -108,6 +110,7 @@ namespace WhereAreWe
                 case "MightAndMagic4": return GameNames.MightAndMagic4;
                 case "MightAndMagic5": return GameNames.MightAndMagic5;
                 case "MightAndMagic45": return GameNames.MightAndMagic45;
+                case "EyeOfTheBeholder1": return GameNames.EyeOfTheBeholder1;
                 case "MightAndMagic6": return GameNames.MightAndMagic6;
                 case "MightAndMagic7": return GameNames.MightAndMagic7;
                 case "MightAndMagic8": return GameNames.MightAndMagic8;
@@ -762,6 +765,7 @@ namespace WhereAreWe
                 case GameNames.Ultima2: return "Ultima 2: The Revenge of the Enchantress";
                 case GameNames.Ultima3: return "Ultima 3: Exodus";
                 case GameNames.DOSBox: return "DOSBox (window matcher)";
+                case GameNames.EyeOfTheBeholder1: return "Eye of the Beholder I";
                 default: return "None";
             }
         }
@@ -797,6 +801,7 @@ namespace WhereAreWe
                 case GameNames.Ultima2: return "Ultima 2";
                 case GameNames.Ultima3: return "Ultima 3";
                 case GameNames.DOSBox: return "DOSBox";
+                case GameNames.EyeOfTheBeholder1: return "Eye of the Beholder I";
                 default: return "";
             }
         }

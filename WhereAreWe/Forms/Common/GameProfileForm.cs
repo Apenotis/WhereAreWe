@@ -49,6 +49,8 @@ namespace WhereAreWe
             games.FormattingEnabled = true;
             games.Format += (sender, args) => args.Value = Games.Name((GameNames)args.ListItem);
             games.Items.AddRange(Games.ImplementedGames.Where(game => game != GameNames.DOSBox).Cast<object>().ToArray());
+            if (scummVmAvailable)
+                games.Items.Add(GameNames.EyeOfTheBeholder1);
             games.SelectedIndexChanged += (sender, args) => RefreshEmulators(scummVmAvailable);
             emulators.SelectedIndexChanged += (sender, args) => RefreshHint();
             games.SelectedItem = currentGame;
@@ -68,8 +70,9 @@ namespace WhereAreWe
             emulators.Enabled = Game != GameNames.None;
             if (emulators.Enabled)
             {
-                emulators.Items.Add("DOSBox");
-                if (Game == GameNames.MightAndMagic45 && scummVmAvailable)
+                if (Game != GameNames.EyeOfTheBeholder1)
+                    emulators.Items.Add("DOSBox");
+                if (scummVmAvailable && (Game == GameNames.MightAndMagic45 || Game == GameNames.EyeOfTheBeholder1))
                     emulators.Items.Add("ScummVM");
                 if (emulators.Items.Count == 1)
                     emulators.SelectedIndex = 0;
@@ -82,6 +85,9 @@ namespace WhereAreWe
             confirm.Enabled = Emulator != null;
             hint.Text = Game == GameNames.None ? TextFor("Wähle zuerst ein Spiel aus.", "Choose a game first.")
                 : Emulator == null ? TextFor("Wähle einen Emulator für dieses Spiel.", "Choose an emulator for this game.")
+                : Game == GameNames.EyeOfTheBeholder1 ? TextFor(
+                    "Lade eine Partie in ScummVM 2026.4.0 (Windows x64). Die Live-Karte öffnet sich beim Profilwechsel.",
+                    "Load a game in ScummVM 2026.4.0 (Windows x64). The live map opens when you select this profile.")
                 : Emulator == "ScummVM" ? TextFor(
                     "Starte World of Xeen in der unterstützten ScummVM-Version 2026.4.0 (64 Bit) und lade eine Partie. Der Mapper verbindet sich automatisch.",
                     "Start World of Xeen in the supported ScummVM 2026.4.0 (64-bit) build and load a game. The mapper connects automatically.")

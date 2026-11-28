@@ -279,17 +279,10 @@ namespace WhereAreWe
                 });
             menuGame.DropDownItems.Insert(1, shortcutItem);
             menuGame.DropDownItems.Insert(2, new ToolStripMenuItem(
-                ProfileText("Eye of the Beholder I – Kartenprobe…", "Eye of the Beholder I – Map preview…"), null, (sender, args) =>
-                {
-                    if (eobMap == null || eobMap.IsDisposed)
-                        eobMap = new EyeOfTheBeholder.DungeonMapForm(
-                            System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de");
-                    if (!eobMap.Visible)
-                        eobMap.Show(this);
-                    eobMap.Activate();
-                }));
+                ProfileText("Eye of the Beholder I – Karte…", "Eye of the Beholder I – Map…"), null, (sender, args) => ShowEyeOfTheBeholderMap()));
             menuGame.DropDownOpening += (sender, args) =>
                 shortcutItem.Visible = !Properties.Settings.Default.UsesScummVm &&
+                    Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder1 &&
                     Properties.Settings.Default.Game != GameNames.None;
             Extended.GermanUi.LocalizeControlTree(this);
             menuHelp.DropDownItems.Add(new ToolStripMenuItem(
@@ -4524,7 +4517,8 @@ namespace WhereAreWe
             SetNoteTemplateMenu();
 
             if ((m_hacker == null || !m_hacker.Running) && Properties.Settings.Default.Game != GameNames.None &&
-                Properties.Settings.Default.AutoLaunchGame && !Properties.Settings.Default.UsesScummVm)
+                Properties.Settings.Default.AutoLaunchGame && !Properties.Settings.Default.UsesScummVm &&
+                Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder1)
             {
                 LaunchGame(Properties.Settings.Default.Game);
             }
@@ -4576,10 +4570,24 @@ namespace WhereAreWe
         private void CreateHacker(GameNames game, bool bShowErrors = true, bool bIgnoreAutoshow = false)
         {
             m_hacker = Games.CreateHacker(game);
+            if (game == GameNames.EyeOfTheBeholder1)
+            {
+                ShowEyeOfTheBeholderMap();
+                return;
+            }
             if (!CheckGameMemory() && bShowErrors)
                 m_showNext = new ShowNext(Global.MemoryScanFail, "Memory scanner creation failed");
             if (!bIgnoreAutoshow)
                 CheckAutoShowWindows();
+        }
+
+        private void ShowEyeOfTheBeholderMap()
+        {
+            if (eobMap == null || eobMap.IsDisposed)
+                eobMap = new EyeOfTheBeholder.DungeonMapForm(ProfileText("de", "en") == "de");
+            if (!eobMap.Visible)
+                eobMap.Show(this);
+            eobMap.Activate();
         }
 
         public MemoryHacker Hacker { get { return m_hacker; } }
@@ -4968,7 +4976,8 @@ namespace WhereAreWe
         {
             bool german = ProfileText("de", "en") == "de";
             var settings = Properties.Settings.Default;
-            string currentEmulator = currentGame == GameNames.MightAndMagic45 ? settings.XeenEmulator : "DOSBox";
+            string currentEmulator = currentGame == GameNames.EyeOfTheBeholder1 ? "ScummVM"
+                : currentGame == GameNames.MightAndMagic45 ? settings.XeenEmulator : "DOSBox";
             using (var dialog = new GameProfileForm(german, Environment.Is64BitProcess, currentGame, currentEmulator))
             {
                 bool accepted = dialog.ShowDialog(this) == DialogResult.OK;
@@ -5074,8 +5083,9 @@ namespace WhereAreWe
             if (m_hacker != null)
                 m_hacker.Stop();
             ApplyGameProfile(game, emulator);
-            if (gameChanged)
+            if (gameChanged && game != GameNames.EyeOfTheBeholder1)
             {
+                eobMap?.Close();
                 string map = AutoLoadFile;
                 if (map != Global.InternalMapString && !File.Exists(map))
                     map = Games.MapForGame(game);
@@ -6891,6 +6901,9 @@ namespace WhereAreWe
         {
             if (m_hacker != null)
                 m_hacker.Stop();
+
+            if (Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1)
+                return true;
 
             if (Properties.Settings.Default.Game != GameNames.None)
             {

@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -19,6 +20,9 @@ namespace WhereAreWe.EyeOfTheBeholder
         private const int LevelBlocksPointer = 0x2F0;
         private const int QueryAndRead = 0x0410;
 
+        private static readonly object fingerprintLock = new object();
+        private static readonly Dictionary<string, bool> fingerprints = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
         private readonly SafeProcessHandle handle;
         private readonly long imageBase;
 
@@ -36,11 +40,8 @@ namespace WhereAreWe.EyeOfTheBeholder
             try
             {
                 using (var module = process.MainModule)
-                using (var file = File.OpenRead(module.FileName))
-                using (var sha = SHA256.Create())
                 {
-                    string hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
-                    if (!String.Equals(hash, SupportedHash, StringComparison.Ordinal))
+                    if (!IsSupportedExecutable(module.FileName))
                         return null;
 
                     var handle = OpenProcess(QueryAndRead, false, process.Id);
@@ -57,6 +58,26 @@ namespace WhereAreWe.EyeOfTheBeholder
             catch (UnauthorizedAccessException) { return null; }
             catch (InvalidOperationException) { return null; }
             catch (System.ComponentModel.Win32Exception) { return null; }
+        }
+
+        private static bool IsSupportedExecutable(string path)
+        {
+            var info = new FileInfo(path);
+            string key = path + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
+            lock (fingerprintLock)
+            {
+                if (fingerprints.TryGetValue(key, out bool supported))
+                    return supported;
+
+                using (var file = info.OpenRead())
+                using (var sha = SHA256.Create())
+                {
+                    string hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "");
+                    supported = String.Equals(hash, SupportedHash, StringComparison.Ordinal);
+                    fingerprints[key] = supported;
+                    return supported;
+                }
+            }
         }
 
         internal bool TryRead(out DungeonPosition position) => TryReadPosition(out _, out position);
