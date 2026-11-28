@@ -24,6 +24,8 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal bool WasVisited(int block) => (blocks[block * BlockRecordSize + VisitFlagsOffset] & 2) != 0;
 
+        internal bool HasMonster(int block) => (blocks[block * BlockRecordSize + 10] & 7) != 0;
+
         internal bool SameMap(DungeonGeometry other)
         {
             if (other == null)

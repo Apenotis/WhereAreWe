@@ -19,6 +19,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly Timer liveTimer = new Timer { Interval = 100 };
         private ScummVmLivePosition live;
         private EobPartyForm partyForm;
+        private EobEncounterForm encounterForm;
         private long nextPartyRead;
         private string bookPath;
         private bool notesChanged;
@@ -59,6 +60,9 @@ namespace WhereAreWe.EyeOfTheBeholder
             var party = new Button { Text = Local("Gruppe…", "Party…"), AutoSize = true };
             party.Click += ShowParty;
             toolbar.Controls.Add(party);
+            var encounters = new Button { Text = Local("Begegnungen…", "Encounters…"), AutoSize = true };
+            encounters.Click += ShowEncounters;
+            toolbar.Controls.Add(encounters);
             liveTimer.Tick += (sender, args) => PollLive();
             status.Margin = new Padding(5, 8, 3, 3);
             status.Text = Local("Positionsimport aus ScummVM-Spielständen", "Position import from ScummVM saves");
@@ -160,11 +164,13 @@ namespace WhereAreWe.EyeOfTheBeholder
             {
                 ShowPosition(position, geometry, true);
                 RefreshParty();
+                RefreshEncounters(position, geometry);
                 return;
             }
             live?.Dispose();
             live = null;
             RefreshParty();
+            RefreshEncounters(null, null);
             status.Text = Local("Warte auf die laufende Partie…", "Waiting for the running game…");
             if (tracking && !connecting && DateTime.UtcNow >= nextDiscovery)
                 DiscoverLive();
@@ -177,6 +183,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             live?.Dispose();
             live = null;
             RefreshParty();
+            RefreshEncounters(null, null);
         }
 
         protected override void Dispose(bool disposing)
@@ -213,6 +220,22 @@ namespace WhereAreWe.EyeOfTheBeholder
             partyForm.UpdateParty(party);
             var selected = party?.FirstOrDefault(member => member.Slot == partyForm.SelectedSlot);
             partyForm.UpdateDetails(live?.ReadPartyDetails(selected));
+        }
+
+        private void ShowEncounters(object sender, EventArgs e)
+        {
+            if (encounterForm == null || encounterForm.IsDisposed)
+                encounterForm = new EobEncounterForm(german);
+            if (!encounterForm.Visible)
+                encounterForm.Show(this);
+            encounterForm.Activate();
+        }
+
+        private void RefreshEncounters(DungeonPosition position, DungeonGeometry geometry)
+        {
+            if (encounterForm == null || encounterForm.IsDisposed || !encounterForm.Visible)
+                return;
+            encounterForm.UpdateEncounters(position == null ? null : live?.ReadEncounters(position, geometry));
         }
 
         private string LevelTitle(int level) => string.Format(Local("Ebene {0}", "Level {0}"), level);

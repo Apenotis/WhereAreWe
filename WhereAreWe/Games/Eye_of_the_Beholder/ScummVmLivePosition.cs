@@ -25,6 +25,9 @@ namespace WhereAreWe.EyeOfTheBeholder
         private const int MageNamesPointer = 0x3AE8;
         private const int ClericNamesPointer = 0x3AF0;
         private const int ItemSize = 14;
+        private const int MonsterArrayPointer = 0x3400;
+        private const int VisibleTilesAddress = 0x42E;
+        private const int SceneClipPointer = 0x458;
         private const int QueryAndRead = 0x0410;
 
         private static readonly object fingerprintLock = new object();
@@ -206,6 +209,28 @@ namespace WhereAreWe.EyeOfTheBeholder
             var buffer = new byte[size];
             return TryRead(address, buffer) ? EobCharacter.DecodeText(buffer, 0, size) : "";
         }
+
+        internal EobEncounter[] ReadEncounters(DungeonPosition position, DungeonGeometry geometry)
+        {
+            if (!TryReadPosition(out long engine, out var before) || !SamePosition(position, before))
+                return Array.Empty<EobEncounter>();
+
+            var pointer = new byte[8];
+            var tiles = new byte[EobEncounter.SceneTileCount * 2];
+            var bounds = new byte[EobEncounter.SceneTileCount * 4];
+            var monsters = new byte[EobEncounter.MonsterCount * EobEncounter.MonsterSize];
+            if (!ReadPointer(engine + SceneClipPointer, pointer, out long clip)
+                || !ReadPointer(engine + MonsterArrayPointer, pointer, out long records)
+                || !TryRead(engine + VisibleTilesAddress, tiles) || !TryRead(clip, bounds) || !TryRead(records, monsters)
+                || !TryReadPosition(out long confirmedEngine, out var after)
+                || confirmedEngine != engine || !SamePosition(before, after))
+                return Array.Empty<EobEncounter>();
+
+            return EobEncounter.ReadScene(position, geometry, tiles, bounds, monsters);
+        }
+
+        private static bool SamePosition(DungeonPosition first, DungeonPosition second) =>
+            first.Level == second.Level && first.Block == second.Block && first.Facing == second.Facing;
 
         private bool TryReadPosition(out long engine, out DungeonPosition position)
         {

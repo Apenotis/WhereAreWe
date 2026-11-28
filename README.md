@@ -23,6 +23,11 @@ Weitere Details stehen im [Änderungsprotokoll](WhereAreWe/Extensions/Aenderunge
 
 Mit dem Spielprofil **Eye of the Beholder I → ScummVM** öffnet sich die Live-Karte. Getestet mit der deutschen DOS-Ausgabe und dem offiziellen ScummVM 2026.4.0 für Windows x64. Starte ScummVM separat und lade die Partie. Die Karte zeigt erkundete Felder, Wände, Türen und die Blickrichtung. Sie folgt der aktuellen Ebene oder zeigt eine ausgewählte Ebene. Erkundete Ebenen können als WhereAreWe-Kartenbuch (`.waw`) gespeichert werden.
 
+- Per Rechtsklick auf ein Kartenfeld kannst du eine Notiz und ein optionales Symbol setzen. **Notizen suchen** springt bei Doppelklick zum Fundort.
+- Mit **Kartenbuch öffnen** setzt du die Kartierung in einem gespeicherten EOB1-Kartenbuch fort.
+- **Gruppe** zeigt Klasse, Stufe, Trefferpunkte, Rüstungsklasse, Zustände, Inventar und vorbereitete Zauber.
+- **Begegnungen** zeigt Gegner aus dem aktuellen Sichtbereich mit Richtung, Entfernung und Trefferpunkten.
+
 Zum Kompilieren auf Windows die Projektmappe WhereAreWe.sln in Visual Studio mit .NET-Desktopentwicklung und dem .NET Framework 4.8 Developer Pack öffnen. Das Projekt WhereAreWe als Release für x64 erstellen.
 
 ## English
@@ -45,6 +50,11 @@ See the [changelog](WhereAreWe/Extensions/Changes.en.html) for the full list. Th
 ### Eye of the Beholder I
 
 Select **Eye of the Beholder I → ScummVM** in the game profile to open the live map. Tested with the German DOS edition and the official ScummVM 2026.4.0 Windows x64 build. Start ScummVM separately and load a game. The map shows explored tiles, walls, doors, and party facing. It can follow the current level or display a selected level. Save explored levels as a WhereAreWe map book (`.waw`).
+
+- Right-click a tile to add a note and optional symbol. Double-click a result in **Find notes** to highlight that tile.
+- Use **Open map book** to continue mapping in a saved EOB1 map book.
+- **Party** shows class, level, hit points, armor class, conditions, inventory, and prepared spells.
+- **Encounters** shows enemies in the current view with direction, distance, and hit points.
 
 To build on Windows, open WhereAreWe.sln in Visual Studio with the .NET desktop development workload and the .NET Framework 4.8 Developer Pack. Build the WhereAreWe project in Release for x64.
 
