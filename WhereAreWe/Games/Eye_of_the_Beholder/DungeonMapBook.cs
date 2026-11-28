@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Linq;
 
 namespace WhereAreWe.EyeOfTheBeholder
 {
@@ -15,14 +14,19 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal bool IsVisited(int level, Point tile) => exploration.IsVisited(level, tile);
         internal DungeonGeometry GetGeometry(int level) => levels.TryGetValue(level, out var geometry) ? geometry : null;
 
-        internal void Observe(DungeonPosition position, DungeonGeometry geometry)
+        internal bool Observe(DungeonPosition position, DungeonGeometry geometry)
         {
-            exploration.Observe(position.Level, position.Block, (int)position.Facing);
-            if (geometry != null)
+            var previous = Current;
+            bool newTile = exploration.Observe(position.Level, position.Block, (int)position.Facing);
+            bool geometryChanged = geometry != null && !geometry.SameMap(GetGeometry(position.Level));
+            if (geometryChanged)
             {
                 exploration.ImportVisited(position.Level, geometry);
                 levels[position.Level] = geometry;
             }
+
+            return newTile || geometryChanged || previous == null || previous.Level != position.Level
+                || previous.Block != position.Block || previous.Facing != position.Facing;
         }
 
         internal MapBook CreateMapBook(Func<int, string> levelTitle)

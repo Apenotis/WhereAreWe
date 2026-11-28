@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 
 namespace WhereAreWe.EyeOfTheBeholder
@@ -23,6 +23,29 @@ namespace WhereAreWe.EyeOfTheBeholder
         }
 
         internal bool WasVisited(int block) => (blocks[block * BlockRecordSize + VisitFlagsOffset] & 2) != 0;
+
+        internal bool SameMap(DungeonGeometry other)
+        {
+            if (other == null)
+                return false;
+            for (int i = 0; i < wallFlags.Length; i++)
+            {
+                if ((wallFlags[i] & 9) != (other.wallFlags[i] & 9))
+                    return false;
+            }
+            for (int block = 0; block < BlocksPerLevel; block++)
+            {
+                int offset = block * BlockRecordSize;
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    if (blocks[offset + direction] != other.blocks[offset + direction])
+                        return false;
+                }
+                if (WasVisited(block) != other.WasVisited(block))
+                    return false;
+            }
+            return true;
+        }
 
         internal DungeonEdge EdgeAt(Point tile, DungeonFacing direction)
         {

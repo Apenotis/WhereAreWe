@@ -212,9 +212,9 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         private void ShowPosition(DungeonPosition position, DungeonGeometry geometry, bool isLive)
         {
-            mapBook.Observe(position, geometry);
+            if (mapBook.Observe(position, geometry))
+                grid.Invalidate();
             export.Enabled = true;
-            grid.Invalidate();
             string location = string.Format(Local("Ebene {0} · Feld {1}, {2}", "Level {0} · Tile {1}, {2}"),
                 position.Level, position.Tile.X, position.Tile.Y);
             status.Text = (isLive ? "Live · " : "") + location;
