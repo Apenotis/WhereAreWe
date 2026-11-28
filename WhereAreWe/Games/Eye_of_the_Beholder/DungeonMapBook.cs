@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -7,13 +7,20 @@ namespace WhereAreWe.EyeOfTheBeholder
 {
     internal sealed class DungeonMapBook : IDisposable
     {
-        private DungeonExploration exploration = new DungeonExploration();
+        private DungeonExploration exploration;
+        private readonly int levelCount;
+        private readonly string title;
         private readonly Dictionary<int, DungeonGeometry> levels = new Dictionary<int, DungeonGeometry>();
 
         private readonly Dictionary<int, Dictionary<int, DungeonWallFeature>> wallMarkers =
             new Dictionary<int, Dictionary<int, DungeonWallFeature>>();
         private readonly Dictionary<int, MapSheet> savedSheets = new Dictionary<int, MapSheet>();
-        internal const string BookTitle = "Eye of the Beholder I";
+        internal DungeonMapBook(string title = "Eye of the Beholder I", int levelCount = DungeonPosition.LevelCount)
+        {
+            this.title = title;
+            this.levelCount = levelCount;
+            exploration = new DungeonExploration(levelCount);
+        }
 
         internal int FirstSavedLevel => System.Linq.Enumerable.Min(savedSheets.Keys);
         internal DungeonPosition Current => exploration.Current;
@@ -89,19 +96,19 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal bool TryOpen(MapBook book)
         {
-            if (book == null || book.Title != BookTitle || book.Sheets.Count == 0)
+            if (book == null || book.Title != title || book.Sheets.Count == 0)
                 return false;
             var replacement = new Dictionary<int, MapSheet>();
             foreach (var sheet in book.Sheets)
             {
                 int level = sheet.GameMapIndex;
-                if (level < 1 || level > DungeonPosition.LevelCount || replacement.ContainsKey(level)
+                if (level < 1 || level > levelCount || replacement.ContainsKey(level)
                     || sheet.GridWidth != DungeonPosition.GridSize || sheet.GridHeight != DungeonPosition.GridSize)
                     return false;
                 replacement.Add(level, sheet);
             }
             Dispose();
-            exploration = new DungeonExploration();
+            exploration = new DungeonExploration(levelCount);
             levels.Clear();
             foreach (var entry in replacement)
             {
@@ -165,7 +172,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             var wall = new MapLineInfo(Color.DimGray, DashStyle.Solid, 2);
             var door = new MapLineInfo(Color.SaddleBrown, DashStyle.Dash, 2);
             var open = new MapLineInfo(Color.Transparent, DashStyle.Solid, 0);
-            for (int level = 1; level <= DungeonPosition.LevelCount; level++)
+            for (int level = 1; level <= levelCount; level++)
             {
                 var geometry = GetGeometry(level);
                 var sheet = savedSheets.TryGetValue(level, out var saved)
@@ -202,7 +209,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                     sheet.Dispose();
             }
 
-            return new MapBook(sheets) { Title = BookTitle };
+            return new MapBook(sheets) { Title = title };
         }
     }
 }

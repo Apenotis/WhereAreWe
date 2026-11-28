@@ -9,12 +9,13 @@ namespace WhereAreWe.EyeOfTheBeholder
     {
         private const int SaveVersion = 25;
         private const int EyeOfTheBeholderGameId = 5;
+        private const int DarkMoonGameId = 6;
         private const int CharacterCount = 6;
         private const int CharacterRecordSize = 347;
         private const int TimestampSize = 32;
         private const int MaxThumbnailSize = 1024 * 1024;
 
-        internal static bool TryRead(string path, out DungeonPosition position)
+        internal static bool TryRead(string path, GameNames game, out DungeonPosition position)
         {
             position = null;
             try
@@ -24,10 +25,10 @@ namespace WhereAreWe.EyeOfTheBeholder
                     bool compressed = file.ReadByte() == 0x1f && file.ReadByte() == 0x8b;
                     file.Position = 0;
                     if (!compressed)
-                        return TryReadPayload(file, out position);
+                        return TryReadPayload(file, game, out position);
 
                     using (var gzip = new GZipStream(file, CompressionMode.Decompress))
-                        return TryReadPayload(gzip, out position);
+                        return TryReadPayload(gzip, game, out position);
                 }
             }
             catch (InvalidDataException) { return false; }
@@ -35,13 +36,14 @@ namespace WhereAreWe.EyeOfTheBeholder
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        private static bool TryReadPayload(Stream input, out DungeonPosition position)
+        private static bool TryReadPayload(Stream input, GameNames game, out DungeonPosition position)
         {
             position = null;
             using (var reader = new BinaryReader(input, Encoding.UTF8, true))
             {
                 // Layout in ScummVM v2026.4.0, engines/kyra/gui/saveload.cpp and saveload_eob.cpp.
-                if (!ReadTag(reader, "WWSV") || reader.ReadByte() != EyeOfTheBeholderGameId
+                bool darkMoon = game == GameNames.EyeOfTheBeholder2;
+                if (!ReadTag(reader, "WWSV") || reader.ReadByte() != (darkMoon ? DarkMoonGameId : EyeOfTheBeholderGameId)
                     || ReadBigEndian32(reader) != SaveVersion)
                     return false;
 
@@ -66,7 +68,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                 reader.ReadSByte(); // Sublevel.
                 int block = ReadBigEndian16(reader);
                 int facing = ReadBigEndian16(reader);
-                return DungeonPosition.TryDecode(level, block, facing, out position);
+                int levelCount = darkMoon ? ScummVmLivePosition.DarkMoonLevelCount : DungeonPosition.LevelCount;
+                return DungeonPosition.TryDecode(level, block, facing, out position, levelCount);
             }
         }
 

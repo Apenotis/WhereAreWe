@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,10 +23,10 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly Label status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
         private readonly string[][] values = new string[EobCharacter.Count][];
 
-        internal EobPartyForm(bool german)
+        internal EobPartyForm(bool german, string gameTitle = "Eye of the Beholder I")
         {
             this.german = german;
-            Text = german ? "Eye of the Beholder I – Gruppe" : "Eye of the Beholder I – Party";
+            Text = gameTitle + (german ? " – Gruppe" : " – Party");
             ClientSize = new Size(690, 440);
             MinimumSize = new Size(520, 310);
             StartPosition = FormStartPosition.CenterParent;

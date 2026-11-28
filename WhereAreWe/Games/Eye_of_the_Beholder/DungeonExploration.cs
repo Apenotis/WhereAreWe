@@ -23,10 +23,10 @@ namespace WhereAreWe.EyeOfTheBeholder
             Facing = facing;
         }
 
-        internal static bool TryDecode(int level, int block, int facing, out DungeonPosition position)
+        internal static bool TryDecode(int level, int block, int facing, out DungeonPosition position, int levelCount = LevelCount)
         {
             position = null;
-            if (level < 1 || level > LevelCount || block < 0 || block >= GridSize * GridSize
+            if (level < 1 || level > levelCount || block < 0 || block >= GridSize * GridSize
                 || facing < (int)DungeonFacing.North || facing > (int)DungeonFacing.West)
                 return false;
 
@@ -38,12 +38,18 @@ namespace WhereAreWe.EyeOfTheBeholder
     internal sealed class DungeonExploration
     {
         private readonly HashSet<int> visited = new HashSet<int>();
+        private readonly int levelCount;
+
+        internal DungeonExploration(int levelCount = DungeonPosition.LevelCount)
+        {
+            this.levelCount = levelCount;
+        }
 
         internal DungeonPosition Current { get; private set; }
 
         internal bool Observe(int level, int block, int facing)
         {
-            if (!DungeonPosition.TryDecode(level, block, facing, out var position))
+            if (!DungeonPosition.TryDecode(level, block, facing, out var position, levelCount))
                 return false;
 
             Current = position;
@@ -52,7 +58,7 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal bool IsVisited(int level, Point tile)
         {
-            if (level < 1 || level > DungeonPosition.LevelCount || tile.X < 0
+            if (level < 1 || level > levelCount || tile.X < 0
                 || tile.X >= DungeonPosition.GridSize || tile.Y < 0 || tile.Y >= DungeonPosition.GridSize)
                 return false;
 

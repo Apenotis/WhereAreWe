@@ -12,10 +12,10 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly Label status = new Label { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
         private string[] display = Array.Empty<string>();
 
-        internal EobEncounterForm(bool german)
+        internal EobEncounterForm(bool german, string gameTitle = "Eye of the Beholder I")
         {
             this.german = german;
-            Text = german ? "Eye of the Beholder I – Begegnungen" : "Eye of the Beholder I – Encounters";
+            Text = gameTitle + (german ? " – Begegnungen" : " – Encounters");
             ClientSize = new Size(450, 250);
             MinimumSize = new Size(340, 180);
             StartPosition = FormStartPosition.CenterParent;

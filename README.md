@@ -30,6 +30,12 @@ Getestet mit **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**, jeweils m
 - **Gruppe** zeigt Klasse, Stufe, Trefferpunkte, Rüstungsklasse, Zustände, Inventar und vorbereitete Zauber.
 - **Begegnungen** zeigt Gegner aus dem aktuellen Sichtbereich mit Richtung, Entfernung und Trefferpunkten.
 
+### Eye of the Beholder II und III
+
+- **II – The Legend of Darkmoon** verwendet **ScummVM 2026.4.0 (Windows x64)**. Die englische DOS-Ausgabe wurde mit Live-Karte, Gruppenübersicht, Inventar, vorbereiteten Zaubern und Spielstandimport geprüft.
+- **III – Assault on Myth Drannor** verwendet **DOSBox 0.74-3**. Die englische DOS-Ausgabe bietet eine Live-Karte für die 14 Ebenen und den Positionsimport aus `SAVEGAME/ITEMS_*.BIN` mit `EYE.RES` im Spielordner. Die Karte zeichnet statische Wände. Gruppe, Inventar, Zauber und Begegnungen sind für Teil III ausgeblendet.
+- Jedes Spiel hat sein eigenes Kartenbuch. Die Oberfläche bleibt für alle Profile zwischen Deutsch und Englisch umschaltbar.
+
 Zum Kompilieren auf Windows die Projektmappe WhereAreWe.sln in Visual Studio mit .NET-Desktopentwicklung und dem .NET Framework 4.8 Developer Pack öffnen. Das Projekt WhereAreWe als Release für x64 erstellen.
 
 ## English
@@ -59,6 +65,14 @@ Tested with **DOSBox 0.74-3** and **ScummVM 2026.4.0 (Windows x64)**, each with 
 - Use **Open map book** to continue mapping in a saved EOB1 map book.
 - **Party** shows class, level, hit points, armor class, conditions, inventory, and prepared spells.
 - **Encounters** shows enemies in the current view with direction, distance, and hit points.
+
+### Eye of the Beholder II and III
+
+- **II – The Legend of Darkmoon** uses **ScummVM 2026.4.0 (Windows x64)**. The English DOS edition was tested with live mapping, the party view, inventory, prepared spells, and save import.
+- **III – Assault on Myth Drannor** uses **DOSBox 0.74-3**. The English DOS edition supports live mapping across 14 levels and position import from `SAVEGAME/ITEMS_*.BIN` with `EYE.RES` in the game folder. The map draws static walls. The party, inventory, spell, and encounter views are hidden for this title.
+- Each title has its own map book. The interface can be switched between English and German in all three profiles.
+
+See [ThirdEye’s EOB III save format notes](https://github.com/psi29a/thirdeye/blob/main/docs/eob3_savegame_format.md) for the DOS save format.
 
 To build on Windows, open WhereAreWe.sln in Visual Studio with the .NET desktop development workload and the .NET Framework 4.8 Developer Pack. Build the WhereAreWe project in Release for x64.
 

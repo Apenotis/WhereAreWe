@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -45,11 +45,16 @@ namespace WhereAreWe
         Ultima3,
         DOSBox,
         EyeOfTheBeholder1,
+        EyeOfTheBeholder2,
+        EyeOfTheBeholder3,
         Last
     }
 
     public static class Games
     {
+        internal static bool IsEyeOfTheBeholder(GameNames game) =>
+            game == GameNames.EyeOfTheBeholder1 || game == GameNames.EyeOfTheBeholder2 || game == GameNames.EyeOfTheBeholder3;
+
         public static bool CorrectRoster(GameNames gameRoster, GameNames gameCurrent)
         {
             if (gameRoster == gameCurrent)
@@ -96,6 +101,8 @@ namespace WhereAreWe
                 case GameNames.Ultima3: return "Ultima3";
                 case GameNames.DOSBox: return "DOSBox";
                 case GameNames.EyeOfTheBeholder1: return "EyeOfTheBeholder1";
+                case GameNames.EyeOfTheBeholder2: return "EyeOfTheBeholder2";
+                case GameNames.EyeOfTheBeholder3: return "EyeOfTheBeholder3";
                 default: return String.Format("{0}", game);
             }
         }
@@ -111,6 +118,8 @@ namespace WhereAreWe
                 case "MightAndMagic5": return GameNames.MightAndMagic5;
                 case "MightAndMagic45": return GameNames.MightAndMagic45;
                 case "EyeOfTheBeholder1": return GameNames.EyeOfTheBeholder1;
+                case "EyeOfTheBeholder2": return GameNames.EyeOfTheBeholder2;
+                case "EyeOfTheBeholder3": return GameNames.EyeOfTheBeholder3;
                 case "MightAndMagic6": return GameNames.MightAndMagic6;
                 case "MightAndMagic7": return GameNames.MightAndMagic7;
                 case "MightAndMagic8": return GameNames.MightAndMagic8;
@@ -766,6 +775,8 @@ namespace WhereAreWe
                 case GameNames.Ultima3: return "Ultima 3: Exodus";
                 case GameNames.DOSBox: return "DOSBox (window matcher)";
                 case GameNames.EyeOfTheBeholder1: return "Eye of the Beholder I";
+                case GameNames.EyeOfTheBeholder2: return "Eye of the Beholder II";
+                case GameNames.EyeOfTheBeholder3: return "Eye of the Beholder III";
                 default: return "None";
             }
         }
@@ -802,6 +813,8 @@ namespace WhereAreWe
                 case GameNames.Ultima3: return "Ultima 3";
                 case GameNames.DOSBox: return "DOSBox";
                 case GameNames.EyeOfTheBeholder1: return "Eye of the Beholder I";
+                case GameNames.EyeOfTheBeholder2: return "Eye of the Beholder II";
+                case GameNames.EyeOfTheBeholder3: return "Eye of the Beholder III";
                 default: return "";
             }
         }

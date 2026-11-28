@@ -11,10 +11,12 @@ namespace WhereAreWe.EyeOfTheBeholder
     internal sealed class ScummVmLivePosition : IEobLiveSession
     {
         // Official Windows x64 build of ScummVM 2026.4.0. The executable hash
-        // binds the addresses to this layout, and the vtable identifies EOB I.
+        // binds the addresses to this layout, and each vtable identifies its game.
         private const string SupportedHash = "9ACC778864AC4964F2366A7B501DF3DED8D8C340A786DAF0FE40116FE3C688B6";
         private const int EngineAddress = 0x76A9DB8;
         private const int EobVtable = 0x6A14F20;
+        private const int DarkMoonVtable = 0x6A11750;
+        internal const int DarkMoonLevelCount = 16;
         private const int PositionAddress = 0x420;
         private const int SpecialWallTypesPointer = 0x2D8;
         private const int WallFlagsPointer = 0x2E0;
@@ -36,14 +38,20 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         private readonly SafeProcessHandle handle;
         private readonly long imageBase;
+        private readonly bool darkMoon;
 
-        private ScummVmLivePosition(SafeProcessHandle handle, long imageBase)
+        private ScummVmLivePosition(SafeProcessHandle handle, long imageBase, bool darkMoon)
         {
             this.handle = handle;
             this.imageBase = imageBase;
+            this.darkMoon = darkMoon;
         }
 
-        internal static ScummVmLivePosition TryConnect(Process process)
+        internal static ScummVmLivePosition TryConnect(Process process) => TryConnectGame(process, false);
+
+        internal static ScummVmLivePosition TryConnectDarkMoon(Process process) => TryConnectGame(process, true);
+
+        private static ScummVmLivePosition TryConnectGame(Process process, bool darkMoon)
         {
             if (!Environment.Is64BitProcess)
                 return null;
@@ -62,7 +70,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                         return null;
                     }
 
-                    return new ScummVmLivePosition(handle, module.BaseAddress.ToInt64());
+                    return new ScummVmLivePosition(handle, module.BaseAddress.ToInt64(), darkMoon);
                 }
             }
             catch (IOException) { return null; }
@@ -156,9 +164,9 @@ namespace WhereAreWe.EyeOfTheBeholder
             }
 
             if (ReadPointer(engine + MageNamesPointer, pointer, out long mage))
-                ReadSpells(character.MageSpells, mage, 26, false, details.Spells);
+                ReadSpells(character.MageSpells, mage, darkMoon ? 33 : 26, false, details.Spells);
             if (ReadPointer(engine + ClericNamesPointer, pointer, out long cleric))
-                ReadSpells(character.ClericSpells, cleric, 25, true, details.Spells);
+                ReadSpells(character.ClericSpells, cleric, darkMoon ? 30 : 25, true, details.Spells);
 
             return TryReadPosition(out long confirmedEngine, out _) && confirmedEngine == engine ? details : null;
         }
@@ -242,12 +250,13 @@ namespace WhereAreWe.EyeOfTheBeholder
             var address = new byte[8];
             var fields = new byte[6];
             if (!ReadPointer(imageBase + EngineAddress, address, out engine)
-                || !ReadPointer(engine, address, out long table) || table != imageBase + EobVtable
+                || !ReadPointer(engine, address, out long table)
+                || table != imageBase + (darkMoon ? DarkMoonVtable : EobVtable)
                 || !TryRead(engine + PositionAddress, fields))
                 return false;
 
             return DungeonPosition.TryDecode(fields[0], BitConverter.ToUInt16(fields, 2),
-                BitConverter.ToUInt16(fields, 4), out position);
+                BitConverter.ToUInt16(fields, 4), out position, darkMoon ? DarkMoonLevelCount : DungeonPosition.LevelCount);
         }
 
         private bool ReadPointer(long address, byte[] buffer, out long value)

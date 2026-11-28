@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
@@ -11,7 +11,10 @@ namespace WhereAreWe.EyeOfTheBeholder
     internal sealed class DungeonMapForm : Form
     {
         private readonly bool german;
-        private readonly DungeonMapBook mapBook = new DungeonMapBook();
+        private readonly DungeonMapBook mapBook;
+        private readonly GameNames game;
+        private string GameTitle => Games.Name(game);
+        private bool IsAesop => game == GameNames.EyeOfTheBeholder3;
         private readonly Label status = new Label { AutoSize = true };
         private readonly DungeonGrid grid;
         private readonly ComboBox levels = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 125 };
@@ -28,10 +31,14 @@ namespace WhereAreWe.EyeOfTheBeholder
         private bool connecting;
         private DateTime nextDiscovery;
 
-        internal DungeonMapForm(bool german)
+        internal DungeonMapForm(bool german, GameNames game = GameNames.EyeOfTheBeholder1)
         {
             this.german = german;
-            Text = "Eye of the Beholder I – Automapping";
+            this.game = game;
+            int levelCount = IsAesop ? AesopSaveMap.LevelCount
+                : game == GameNames.EyeOfTheBeholder2 ? ScummVmLivePosition.DarkMoonLevelCount : DungeonPosition.LevelCount;
+            mapBook = new DungeonMapBook(GameTitle, levelCount);
+            Text = GameTitle + " – Automapping";
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(560, 610);
             MinimumSize = new Size(420, 460);
@@ -44,7 +51,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             Shown += (sender, args) => StartLive();
             toolbar.Controls.Add(connect);
             levels.Items.Add(Local("Aktuelle Ebene", "Current level"));
-            for (int level = 1; level <= DungeonPosition.LevelCount; level++)
+            for (int level = 1; level <= levelCount; level++)
                 levels.Items.Add(LevelTitle(level));
             levels.SelectedIndex = 0;
             levels.SelectedIndexChanged += (sender, args) => ShowSelectedLevel();
@@ -60,13 +67,20 @@ namespace WhereAreWe.EyeOfTheBeholder
             toolbar.Controls.Add(search);
             var party = new Button { Text = Local("Gruppe…", "Party…"), AutoSize = true };
             party.Click += (sender, args) => ShowParty();
-            toolbar.Controls.Add(party);
+            if (!IsAesop)
+                toolbar.Controls.Add(party);
+            else
+                party.Dispose();
             var encountersButton = new Button { Text = Local("Begegnungen…", "Encounters…"), AutoSize = true };
             encountersButton.Click += (sender, args) => ShowEncounters();
-            toolbar.Controls.Add(encountersButton);
+            if (!IsAesop)
+                toolbar.Controls.Add(encountersButton);
+            else
+                encountersButton.Dispose();
             liveTimer.Tick += (sender, args) => PollLive();
             status.Margin = new Padding(5, 8, 3, 3);
-            status.Text = Local("Positionsimport aus ScummVM-Spielständen", "Position import from ScummVM saves");
+            status.Text = IsAesop ? Local("Warte auf DOSBox oder einen Spielstand…", "Waiting for DOSBox or a save…")
+                : Local("Warte auf die laufende Partie…", "Waiting for the running game…");
             toolbar.Controls.Add(status);
             grid = new DungeonGrid(mapBook, german) { Dock = DockStyle.Fill };
             grid.NoteRequested += EditNote;
@@ -93,20 +107,26 @@ namespace WhereAreWe.EyeOfTheBeholder
         {
             using (var dialog = new OpenFileDialog
             {
-                Title = Local("ScummVM-Spielstand für Eye of the Beholder I wählen", "Select an Eye of the Beholder I ScummVM save"),
+                Title = IsAesop ? Local("EOB-III-DOS-Spielstand wählen", "Select an EOB III DOS save")
+                    : string.Format(Local("ScummVM-Spielstand für {0} wählen", "Select a ScummVM save for {0}"), GameTitle),
+                Filter = IsAesop ? "Eye of the Beholder III|ITEMS_*.BIN;ITEMS.TMP" : Local("Alle Dateien", "All files") + "|*.*",
                 InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ScummVM", "Saved games")
             })
             {
                 if (dialog.ShowDialog(WindowOwner) != DialogResult.OK)
                     return;
-                if (!ScummVmSavePosition.TryRead(dialog.FileName, out var position))
+                DungeonGeometry geometry = null;
+                DungeonPosition position;
+                bool read = IsAesop ? AesopSaveMap.TryRead(dialog.FileName, out position, out geometry)
+                    : ScummVmSavePosition.TryRead(dialog.FileName, game, out position);
+                if (!read)
                 {
                     status.Text = Local("Spielstand konnte nicht gelesen werden.", "Could not read the selected save.");
                     return;
                 }
 
                 StopLive();
-                ShowPosition(position, null, false);
+                ShowPosition(position, geometry, false);
             }
         }
 
@@ -150,15 +170,17 @@ namespace WhereAreWe.EyeOfTheBeholder
             StartLive();
         }
 
-        private static IEobLiveSession FindRunningGame(bool dosBox)
+        private IEobLiveSession FindRunningGame(bool dosBox)
         {
-            var processes = Process.GetProcessesByName(dosBox ? "dosbox" : "scummvm");
+            var processes = Process.GetProcessesByName(dosBox || IsAesop ? "dosbox" : "scummvm");
             IEobLiveSession result = null;
             try
             {
                 foreach (var process in processes)
                 {
-                    IEobLiveSession candidate = dosBox ? (IEobLiveSession)DosBoxEobSession.TryConnect(process)
+                    IEobLiveSession candidate = IsAesop ? (IEobLiveSession)DosBoxEobSession.TryConnectAesop(process)
+                        : dosBox ? (IEobLiveSession)DosBoxEobSession.TryConnect(process)
+                        : game == GameNames.EyeOfTheBeholder2 ? ScummVmLivePosition.TryConnectDarkMoon(process)
                         : ScummVmLivePosition.TryConnect(process);
                     if (candidate == null)
                         continue;
@@ -197,7 +219,8 @@ namespace WhereAreWe.EyeOfTheBeholder
             live = null;
             RefreshParty();
             RefreshEncounters(null, null);
-            status.Text = Local("Warte auf die laufende Partie…", "Waiting for the running game…");
+            status.Text = IsAesop ? Local("Warte auf DOSBox oder einen Spielstand…", "Waiting for DOSBox or a save…")
+                : Local("Warte auf die laufende Partie…", "Waiting for the running game…");
             if (tracking && !connecting && DateTime.UtcNow >= nextDiscovery)
                 DiscoverLive();
         }
@@ -228,7 +251,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal void ShowParty(int detailsTab = -1)
         {
             if (partyForm == null || partyForm.IsDisposed)
-                partyForm = new EobPartyForm(german);
+                partyForm = new EobPartyForm(german, GameTitle);
             if (!partyForm.Visible)
                 partyForm.Show(WindowOwner);
             nextPartyRead = 0;
@@ -254,7 +277,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal void ShowEncounters()
         {
             if (encounterForm == null || encounterForm.IsDisposed)
-                encounterForm = new EobEncounterForm(german);
+                encounterForm = new EobEncounterForm(german, GameTitle);
             if (!encounterForm.Visible)
                 encounterForm.Show(WindowOwner);
             encounterForm.Activate();
@@ -330,7 +353,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             using (var dialog = new SaveFileDialog
             {
                 Filter = BookFilter,
-                FileName = bookPath ?? "Eye of the Beholder I.waw"
+                FileName = bookPath ?? GameTitle + ".waw"
             })
             {
                 if (dialog.ShowDialog(WindowOwner) != DialogResult.OK)

@@ -1,0 +1,65 @@
+using System;
+using System.Text;
+
+namespace WhereAreWe.EyeOfTheBeholder
+{
+    internal static class AesopLiveMap
+    {
+        internal const int GuestMemorySize = 640 * 1024;
+        private const int MapCellCount = DungeonPosition.GridSize * DungeonPosition.GridSize;
+        private const int CommandTailFromStartup = -0x90;
+        private const int MapFromPosition = 0x684D;
+        private static readonly byte[] Startup =
+        {
+            0x8b, 0x1e, 0x2c, 0x00, 0x8e, 0xda, 0xa3, 0x7d, 0x00, 0x8c, 0x06, 0x7b, 0x00,
+            0x89, 0x1e, 0x77, 0x00, 0x89, 0x2e, 0x91, 0x00, 0xe8, 0x55, 0x01, 0xa1, 0x77, 0x00, 0x8e
+        };
+        // The game moves its objects within the DOS heap, so locate the kernel each time.
+        private static readonly byte[] KernelBeforePosition =
+        {
+            0x21, 0x00, 0x22, 0x00, 0x23, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+        };
+
+        internal static bool IsGameImage(byte[] guest)
+        {
+            int startup = Extended.EmulatorSupport.FindBytes(guest, guest.Length, Startup, 0);
+            int tail = startup + CommandTailFromStartup;
+            if (tail < 0 || tail + 128 > guest.Length || guest[tail] > 126)
+                return false;
+
+            string arguments = Encoding.ASCII.GetString(guest, tail + 1, guest[tail]).Trim();
+            return string.Equals(arguments, "eye start", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static bool TryRead(byte[] guest, out DungeonPosition position, out int mapOffset)
+        {
+            position = null;
+            mapOffset = 0;
+            int found = Extended.EmulatorSupport.FindBytes(guest, guest.Length, KernelBeforePosition, 0);
+            if (found < 0 || Extended.EmulatorSupport.FindBytes(guest, guest.Length, KernelBeforePosition, found + 1) >= 0)
+                return false;
+            int fields = found + KernelBeforePosition.Length;
+            int map = fields + MapFromPosition;
+            if (map > guest.Length - MapCellCount)
+                return false;
+
+            int x = guest[fields], y = guest[fields + 1];
+            if (x >= DungeonPosition.GridSize || y >= DungeonPosition.GridSize ||
+                !DungeonPosition.TryDecode(guest[fields + 3], y * DungeonPosition.GridSize + x,
+                    guest[fields + 2], out position, AesopSaveMap.LevelCount)
+                || guest[map + position.Block] != 0xff)
+                return false;
+
+            // An unrelated or relocated buffer must not appear as a solid or empty maze.
+            int floor = 0;
+            for (int i = 0; i < MapCellCount; i++)
+                if (guest[map + i] == 0xff)
+                    floor++;
+            if (floor == 0 || floor == MapCellCount)
+                return false;
+
+            mapOffset = map;
+            return true;
+        }
+    }
+}

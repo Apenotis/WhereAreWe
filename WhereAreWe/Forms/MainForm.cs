@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -100,7 +100,7 @@ namespace WhereAreWe
         private string legacySpellsText;
         private string legacyEncountersText;
 
-        private bool IsEobProfile => Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1;
+        private bool IsEobProfile => Games.IsEyeOfTheBeholder(Properties.Settings.Default.Game);
         private MapCartography m_lastCartography = null;
         private MapLabel m_labelAtCursor = null;
         private MapLabel m_labelBeforeMove = null;
@@ -289,7 +289,7 @@ namespace WhereAreWe
             menuGame.DropDownItems.Insert(2, eobMapMenu);
             menuGame.DropDownOpening += (sender, args) =>
                 shortcutItem.Visible = !Properties.Settings.Default.UsesScummVm &&
-                    Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder1 &&
+                    !Games.IsEyeOfTheBeholder(Properties.Settings.Default.Game) &&
                     Properties.Settings.Default.Game != GameNames.None;
             Extended.GermanUi.LocalizeControlTree(this);
             menuHelp.DropDownItems.Add(new ToolStripMenuItem(
@@ -977,7 +977,7 @@ namespace WhereAreWe
 
         private void SetCaption()
         {
-            string strTitle = "Where Are We? - " + (IsEobProfile ? Games.ShortName(GameNames.EyeOfTheBeholder1)
+            string strTitle = "Where Are We? - " + (IsEobProfile ? Games.ShortName(Properties.Settings.Default.Game)
                 : DisplayFileName() + (m_bUnsaved && !String.IsNullOrEmpty(m_strCurrentFile) ? "*" : ""));
             if (Global.Debug)
                 strTitle = GetDebugTitle(strTitle);
@@ -4535,7 +4535,7 @@ namespace WhereAreWe
 
             if ((m_hacker == null || !m_hacker.Running) && Properties.Settings.Default.Game != GameNames.None &&
                 Properties.Settings.Default.AutoLaunchGame && !Properties.Settings.Default.UsesScummVm &&
-                Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder1)
+                !Games.IsEyeOfTheBeholder(Properties.Settings.Default.Game))
             {
                 LaunchGame(Properties.Settings.Default.Game);
             }
@@ -4587,7 +4587,7 @@ namespace WhereAreWe
         private void CreateHacker(GameNames game, bool bShowErrors = true, bool bIgnoreAutoshow = false)
         {
             m_hacker = Games.CreateHacker(game);
-            if (game == GameNames.EyeOfTheBeholder1)
+            if (Games.IsEyeOfTheBeholder(game))
             {
                 ShowEyeOfTheBeholderMap();
                 return;
@@ -4602,7 +4602,7 @@ namespace WhereAreWe
         {
             if (eobMap == null || eobMap.IsDisposed)
             {
-                eobMap = new EyeOfTheBeholder.DungeonMapForm(ProfileText("de", "en") == "de")
+                eobMap = new EyeOfTheBeholder.DungeonMapForm(ProfileText("de", "en") == "de", Properties.Settings.Default.Game)
                 {
                     TopLevel = false,
                     FormBorderStyle = FormBorderStyle.None,
@@ -4612,7 +4612,8 @@ namespace WhereAreWe
                 panelMain.Controls.Add(eobMap);
                 eobMap.Show();
             }
-            eobMap.SetEmulator(Properties.Settings.Default.EobEmulator == "DOSBox");
+            eobMap.SetEmulator(Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1
+                && Properties.Settings.Default.EobEmulator == "DOSBox");
             eobMap.BringToFront();
         }
 
@@ -5014,7 +5015,7 @@ namespace WhereAreWe
 
         private void ApplyGameProfile(GameNames game, string emulator)
         {
-            if (emulator == "DOSBox" && game != GameNames.EyeOfTheBeholder1)
+            if (emulator == "DOSBox" && !Games.IsEyeOfTheBeholder(game))
                 OfferShortcutSetup(game);
             var settings = Properties.Settings.Default;
             if (game == GameNames.MightAndMagic45)
@@ -5110,7 +5111,7 @@ namespace WhereAreWe
                     return;
             }
 
-            if (gameChanged && game != GameNames.EyeOfTheBeholder1 && eobMap != null && !eobMap.IsDisposed)
+            if (gameChanged && eobMap != null && !eobMap.IsDisposed)
             {
                 eobMap.Close();
                 if (!eobMap.IsDisposed)
@@ -5120,7 +5121,7 @@ namespace WhereAreWe
             if (m_hacker != null)
                 m_hacker.Stop();
             ApplyGameProfile(game, emulator);
-            if (gameChanged && game != GameNames.EyeOfTheBeholder1)
+            if (gameChanged && !Games.IsEyeOfTheBeholder(game))
             {
                 string map = AutoLoadFile;
                 if (map != Global.InternalMapString && !File.Exists(map))
@@ -6938,7 +6939,7 @@ namespace WhereAreWe
             if (m_hacker != null)
                 m_hacker.Stop();
 
-            if (Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1)
+            if (Games.IsEyeOfTheBeholder(Properties.Settings.Default.Game))
                 return true;
 
             if (Properties.Settings.Default.Game != GameNames.None)
@@ -7715,10 +7716,11 @@ namespace WhereAreWe
             bool hasProfile = Properties.Settings.Default.Game != GameNames.None;
             eobMapMenu.Available = eob;
             menuMaps.Available = !eob;
-            miGameViewParty.Available = hasProfile && (eob || m_hacker != null);
-            miGameShowItems.Available = hasProfile;
-            miGameShowSpells.Available = hasProfile;
-            miGameShowEncounters.Available = hasProfile;
+            bool hasPartyViews = hasProfile && Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder3;
+            miGameViewParty.Available = hasPartyViews && (eob || m_hacker != null);
+            miGameShowItems.Available = hasPartyViews;
+            miGameShowSpells.Available = hasPartyViews;
+            miGameShowEncounters.Available = hasPartyViews;
 
             foreach (var item in new ToolStripItem[]
             {

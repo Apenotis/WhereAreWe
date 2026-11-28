@@ -11,6 +11,8 @@ namespace WhereAreWe.EyeOfTheBeholder
     {
         private static readonly Regex EobCaption = new Regex(
             @"\bProgram:\s+EOB\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex AesopCaption = new Regex(
+            @"\bProgram:\s+AESOP\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly DosEobLayout[] Layouts = { DosEobLayout.German, DosEobLayout.English };
         private const int MaxGuestRegionSize = 64 * 1024 * 1024;
         private const uint QueryAndRead = 0x0410;
@@ -19,6 +21,8 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly IntPtr window;
         private readonly long dataSegment;
         private readonly DosEobLayout layout;
+        private readonly byte[] aesopGuest;
+        private int aesopMap;
         private DosEobSnapshot latest;
 
         private DosBoxEobSession(SafeProcessHandle process, IntPtr window, long dataSegment, DosEobLayout layout)
@@ -27,9 +31,15 @@ namespace WhereAreWe.EyeOfTheBeholder
             this.window = window;
             this.dataSegment = dataSegment;
             this.layout = layout;
+            if (layout == null)
+                aesopGuest = new byte[AesopLiveMap.GuestMemorySize];
         }
 
-        internal static DosBoxEobSession TryConnect(Process candidate)
+        internal static DosBoxEobSession TryConnect(Process candidate) => TryConnectGame(candidate, false);
+
+        internal static DosBoxEobSession TryConnectAesop(Process candidate) => TryConnectGame(candidate, true);
+
+        private static DosBoxEobSession TryConnectGame(Process candidate, bool aesop)
         {
             if (!Environment.Is64BitProcess)
                 return null;
@@ -37,7 +47,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             try { window = candidate.MainWindowHandle; }
             catch (InvalidOperationException) { return null; }
             catch (System.ComponentModel.Win32Exception) { return null; }
-            if (!IsEobWindow(window))
+            if (!HasGameCaption(window, aesop))
                 return null;
 
             var handle = OpenProcess(QueryAndRead, false, candidate.Id);
@@ -46,7 +56,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 if (handle.IsInvalid)
                     return null;
 
-                long segment = FindDataSegment(handle, out var layout);
+                long segment = FindDataSegment(handle, aesop, out var layout);
                 if (segment == 0)
                     return null;
 
@@ -57,14 +67,14 @@ namespace WhereAreWe.EyeOfTheBeholder
             finally { handle?.Dispose(); }
         }
 
-        private static bool IsEobWindow(IntPtr window)
+        private static bool HasGameCaption(IntPtr window, bool aesop = false)
         {
             var title = new StringBuilder(256);
             return window != IntPtr.Zero && GetWindowText(window, title, title.Capacity) > 0
-                && EobCaption.IsMatch(title.ToString());
+                && (aesop ? AesopCaption : EobCaption).IsMatch(title.ToString());
         }
 
-        private static long FindDataSegment(SafeProcessHandle process, out DosEobLayout foundLayout)
+        private static long FindDataSegment(SafeProcessHandle process, bool aesop, out DosEobLayout foundLayout)
         {
             foundLayout = null;
             long cursor = 0;
@@ -82,9 +92,20 @@ namespace WhereAreWe.EyeOfTheBeholder
                     || (region.Protect != 4 && region.Protect != 8) || length < 0x30000 || length > MaxGuestRegionSize)
                     continue;
 
-                var bytes = new byte[(int)length];
+                if (aesop && length < AesopLiveMap.GuestMemorySize)
+                    continue;
+                var bytes = new byte[aesop ? AesopLiveMap.GuestMemorySize : (int)length];
                 if (!Read(process, start, bytes))
                     continue;
+                if (aesop)
+                {
+                    if (!AesopLiveMap.IsGameImage(bytes) || !AesopLiveMap.TryRead(bytes, out _, out _))
+                        continue;
+                    if (found != 0)
+                        return 0;
+                    found = start;
+                    continue;
+                }
                 foreach (var layout in Layouts)
                 {
                     for (int offset = 0; (offset = Extended.EmulatorSupport.FindBytes(bytes, bytes.Length, layout.Signature, offset)) >= 0; offset++)
@@ -111,9 +132,12 @@ namespace WhereAreWe.EyeOfTheBeholder
         public bool TryRead(out DungeonPosition position)
         {
             position = null;
+            if (aesopGuest != null)
+                return HasGameCaption(window, true) && Read(process, dataSegment, aesopGuest)
+                    && AesopLiveMap.IsGameImage(aesopGuest) && AesopLiveMap.TryRead(aesopGuest, out position, out aesopMap);
             var bytes = new byte[DosEobSnapshot.DataSegmentSize];
             latest = null;
-            if (!IsEobWindow(window) || !Read(process, dataSegment, bytes)
+            if (!HasGameCaption(window) || !Read(process, dataSegment, bytes)
                 || !DosEobSnapshot.TryRead(bytes, layout, out latest))
                 return false;
 
@@ -126,7 +150,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             geometry = null;
             if (!TryRead(out position))
                 return false;
-            geometry = latest.ReadGeometry();
+            geometry = aesopGuest == null ? latest.ReadGeometry() : AesopSaveMap.DecodeWalls(aesopGuest, aesopMap);
             return true;
         }
 
@@ -134,7 +158,7 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         public EobPartyDetails ReadPartyDetails(EobCharacter character)
         {
-            if (character == null || latest == null || !IsEobWindow(window))
+            if (character == null || latest == null || !HasGameCaption(window))
                 return null;
 
             var names = new byte[DosEobSnapshot.ItemNameCount * DosEobSnapshot.ItemNameSize];
