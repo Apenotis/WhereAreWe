@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -26,6 +26,9 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal int ArmorClass { get; }
         internal int ClassIndex { get; }
         internal string Levels { get; }
+        internal short[] Inventory { get; } = new short[27];
+        internal byte[] MageSpells { get; } = new byte[80];
+        internal byte[] ClericSpells { get; } = new byte[80];
         private readonly byte flags;
         private readonly uint effects;
 
@@ -41,6 +44,10 @@ namespace WhereAreWe.EyeOfTheBeholder
             var levelCount = ClassIndex < ClassTracks.Length ? ClassTracks[ClassIndex].Length : 1;
             Levels = string.Join("/", Enumerable.Range(0, levelCount).Select(i => data[offset + 49 + i]));
             effects = BitConverter.ToUInt32(data, offset + 364);
+            for (int i = 0; i < Inventory.Length; i++)
+                Inventory[i] = BitConverter.ToInt16(data, offset + 252 + i * 2);
+            Buffer.BlockCopy(data, offset + 88, MageSpells, 0, MageSpells.Length);
+            Buffer.BlockCopy(data, offset + 168, ClericSpells, 0, ClericSpells.Length);
         }
 
         internal static string DecodeText(byte[] data, int offset, int length)

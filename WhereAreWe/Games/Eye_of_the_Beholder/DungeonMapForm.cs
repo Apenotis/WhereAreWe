@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -208,7 +209,10 @@ namespace WhereAreWe.EyeOfTheBeholder
             if (live != null && now < nextPartyRead)
                 return;
             nextPartyRead = now + Stopwatch.Frequency / 3;
-            partyForm.UpdateParty(live?.ReadParty());
+            var party = live?.ReadParty();
+            partyForm.UpdateParty(party);
+            var selected = party?.FirstOrDefault(member => member.Slot == partyForm.SelectedSlot);
+            partyForm.UpdateDetails(live?.ReadPartyDetails(selected));
         }
 
         private string LevelTitle(int level) => string.Format(Local("Ebene {0}", "Level {0}"), level);

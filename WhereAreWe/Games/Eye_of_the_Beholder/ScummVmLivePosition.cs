@@ -18,6 +18,13 @@ namespace WhereAreWe.EyeOfTheBeholder
         private const int PositionAddress = 0x420;
         private const int WallFlagsPointer = 0x2E0;
         private const int LevelBlocksPointer = 0x2F0;
+        private const int ItemCountAddress = 0x3304;
+        private const int ItemArrayPointer = 0x3308;
+        private const int ItemNamesPointer = 0x3320;
+        private const int ItemNameCountAddress = 0x3328;
+        private const int MageNamesPointer = 0x3AE8;
+        private const int ClericNamesPointer = 0x3AF0;
+        private const int ItemSize = 14;
         private const int QueryAndRead = 0x0410;
 
         private static readonly object fingerprintLock = new object();
@@ -117,6 +124,87 @@ namespace WhereAreWe.EyeOfTheBeholder
                 return null;
 
             return EobCharacter.ReadNative(records);
+        }
+
+        internal EobPartyDetails ReadPartyDetails(EobCharacter character)
+        {
+            if (character == null || !TryReadPosition(out long engine, out _))
+                return null;
+
+            var details = new EobPartyDetails();
+            var count = new byte[4];
+            var pointer = new byte[8];
+            if (TryRead(engine + ItemCountAddress, count)
+                && ReadPointer(engine + ItemArrayPointer, pointer, out long items)
+                && ReadPointer(engine + ItemNamesPointer, pointer, out long names))
+            {
+                int itemCount = BitConverter.ToInt32(count, 0);
+                if (itemCount > 0 && itemCount <= short.MaxValue && TryRead(engine + ItemNameCountAddress, count))
+                {
+                    int nameCount = Math.Min((int)BitConverter.ToUInt16(count, 0), 130);
+                    var records = new byte[itemCount * ItemSize];
+                    if (TryRead(items, records))
+                        ReadInventory(character, records, names, nameCount, details.Inventory);
+                }
+            }
+
+            if (ReadPointer(engine + MageNamesPointer, pointer, out long mage))
+                ReadSpells(character.MageSpells, mage, 26, false, details.Spells);
+            if (ReadPointer(engine + ClericNamesPointer, pointer, out long cleric))
+                ReadSpells(character.ClericSpells, cleric, 25, true, details.Spells);
+
+            return TryReadPosition(out long confirmedEngine, out _) && confirmedEngine == engine ? details : null;
+        }
+
+        private void ReadInventory(EobCharacter character, byte[] records, long names, int nameCount, List<EobInventoryEntry> inventory)
+        {
+            var pointer = new byte[8];
+            int count = records.Length / ItemSize;
+            for (int slot = 0; slot < character.Inventory.Length; slot++)
+            {
+                int index = character.Inventory[slot];
+                var queued = slot == 16 ? new HashSet<int>() : null;
+                while (index > 0 && index < count)
+                {
+                    if (queued != null && !queued.Add(index))
+                        break;
+
+                    int record = index * ItemSize;
+                    string name = (records[record + 2] & 0x40) != 0
+                        ? ReadName(names, records[record + 1], nameCount, 35, pointer) : "";
+                    if (name.Length == 0)
+                        name = ReadName(names, records[record], nameCount, 35, pointer);
+                    if (name.Length > 0)
+                        inventory.Add(new EobInventoryEntry(slot, name));
+                    if (queued == null)
+                        break;
+                    index = BitConverter.ToInt16(records, record + 8);
+                }
+            }
+        }
+
+        private void ReadSpells(byte[] prepared, long names, int nameCount, bool cleric, List<EobPreparedSpell> spells)
+        {
+            var pointer = new byte[8];
+            for (int i = 0; i < prepared.Length; i++)
+            {
+                int id = unchecked((sbyte)prepared[i]);
+                if (id == 0 || i % 10 == 9)
+                    continue;
+
+                string name = ReadName(names, Math.Abs(id), nameCount, 64, pointer);
+                if (name.Length > 0)
+                    spells.Add(new EobPreparedSpell(i / 10 + 1, cleric, id > 0, name));
+            }
+        }
+
+        private string ReadName(long table, int index, int count, int size, byte[] pointer)
+        {
+            if (index < 0 || index >= count || !ReadPointer(table + index * 8, pointer, out long address))
+                return "";
+
+            var buffer = new byte[size];
+            return TryRead(address, buffer) ? EobCharacter.DecodeText(buffer, 0, size) : "";
         }
 
         private bool TryReadPosition(out long engine, out DungeonPosition position)
