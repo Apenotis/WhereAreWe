@@ -5,13 +5,18 @@ using System.Drawing.Drawing2D;
 
 namespace WhereAreWe.EyeOfTheBeholder
 {
-    internal sealed class DungeonMapBook
+    internal sealed class DungeonMapBook : IDisposable
     {
-        private readonly DungeonExploration exploration = new DungeonExploration();
+        private DungeonExploration exploration = new DungeonExploration();
         private readonly Dictionary<int, DungeonGeometry> levels = new Dictionary<int, DungeonGeometry>();
 
+        private readonly Dictionary<int, MapSheet> savedSheets = new Dictionary<int, MapSheet>();
+        internal const string BookTitle = "Eye of the Beholder I";
+
+        internal int FirstSavedLevel => System.Linq.Enumerable.Min(savedSheets.Keys);
         internal DungeonPosition Current => exploration.Current;
-        internal bool IsVisited(int level, Point tile) => exploration.IsVisited(level, tile);
+        internal bool IsVisited(int level, Point tile) => exploration.IsVisited(level, tile)
+            || (savedSheets.TryGetValue(level, out var sheet) && sheet.Grid[tile.X, tile.Y].Visited);
         internal DungeonGeometry GetGeometry(int level) => levels.TryGetValue(level, out var geometry) ? geometry : null;
 
         internal bool Observe(DungeonPosition position, DungeonGeometry geometry)
@@ -29,6 +34,94 @@ namespace WhereAreWe.EyeOfTheBeholder
                 || previous.Block != position.Block || previous.Facing != position.Facing;
         }
 
+        internal MapNote NoteAt(int level, Point tile) =>
+            savedSheets.TryGetValue(level, out var sheet) ? sheet.NoteAtPoint(tile) : null;
+
+        internal void SetNote(int level, Point tile, string text, string symbol, Func<int, string> levelTitle)
+        {
+            if (!savedSheets.TryGetValue(level, out var sheet))
+            {
+                sheet = CreateSheet(level, levelTitle);
+                savedSheets.Add(level, sheet);
+            }
+
+            if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(symbol))
+                sheet.Grid[tile.X, tile.Y].Note = null;
+            else
+                sheet.SetNote(new MapNote(text, Color.DarkSlateBlue, symbol, tile));
+        }
+
+        internal IEnumerable<(int Level, MapNote Note)> FindNotes(string query)
+        {
+            foreach (var entry in savedSheets)
+            foreach (var note in entry.Value.GetAllNotes())
+            {
+                if ((note.Text ?? "").IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0
+                    || (note.Symbol ?? "").IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                    yield return (entry.Key, note);
+            }
+        }
+
+        internal bool TryOpen(MapBook book)
+        {
+            if (book == null || book.Title != BookTitle || book.Sheets.Count == 0)
+                return false;
+            var replacement = new Dictionary<int, MapSheet>();
+            foreach (var sheet in book.Sheets)
+            {
+                int level = sheet.GameMapIndex;
+                if (level < 1 || level > DungeonPosition.LevelCount || replacement.ContainsKey(level)
+                    || sheet.GridWidth != DungeonPosition.GridSize || sheet.GridHeight != DungeonPosition.GridSize)
+                    return false;
+                replacement.Add(level, sheet);
+            }
+            Dispose();
+            exploration = new DungeonExploration();
+            levels.Clear();
+            foreach (var entry in replacement)
+                savedSheets.Add(entry.Key, entry.Value);
+            return true;
+        }
+
+        public void Dispose()
+        {
+            foreach (var sheet in savedSheets.Values)
+                sheet.Dispose();
+            savedSheets.Clear();
+        }
+
+        internal DungeonEdge EdgeAt(int level, Point tile, DungeonFacing direction)
+        {
+            var geometry = GetGeometry(level);
+            if (geometry != null)
+                return geometry.EdgeAt(tile, direction);
+            if (!savedSheets.TryGetValue(level, out var sheet) || !sheet.Grid[tile.X, tile.Y].Visited)
+                return DungeonEdge.Open;
+
+            var line = sheet.Grid[tile.X, tile.Y].LineInfo(Directions[(int)direction]);
+            if (line.Width > 0 && line.Color.ToArgb() == Color.SaddleBrown.ToArgb())
+                return DungeonEdge.Door;
+            return line.Width > 0 && line.Color.ToArgb() == Color.DimGray.ToArgb() ? DungeonEdge.Wall : DungeonEdge.Open;
+        }
+
+        private static readonly Direction[] Directions = { Direction.Up, Direction.Right, Direction.Down, Direction.Left };
+
+        private static MapSheet CreateSheet(int level, Func<int, string> levelTitle)
+        {
+            int size = DungeonPosition.GridSize;
+            var sheet = new MapSheet(Global.DefaultGridLineInfo)
+            {
+                Grid = new MapSquare[size, size],
+                GameMapIndex = level,
+                Title = levelTitle(level),
+                SortIndex = level
+            };
+            sheet.CreateGrid();
+            foreach (var square in sheet.Grid)
+                square.SetVisitedAndSeen(false);
+            return sheet;
+        }
+
         internal MapBook CreateMapBook(Func<int, string> levelTitle)
         {
             var sheets = new List<MapSheet>();
@@ -36,19 +129,14 @@ namespace WhereAreWe.EyeOfTheBeholder
             var wall = new MapLineInfo(Color.DimGray, DashStyle.Solid, 2);
             var door = new MapLineInfo(Color.SaddleBrown, DashStyle.Dash, 2);
             var open = new MapLineInfo(Color.Transparent, DashStyle.Solid, 0);
-            var directions = new[] { Direction.Up, Direction.Right, Direction.Down, Direction.Left };
             for (int level = 1; level <= DungeonPosition.LevelCount; level++)
             {
                 var geometry = GetGeometry(level);
-                var sheet = new MapSheet(Global.DefaultGridLineInfo)
-                {
-                    Grid = new MapSquare[size, size],
-                    GameMapIndex = level,
-                    Title = levelTitle(level),
-                    SortIndex = level
-                };
-
-                sheet.CreateGrid();
+                var sheet = savedSheets.TryGetValue(level, out var saved)
+                    ? new MapSheet(saved) : CreateSheet(level, levelTitle);
+                sheet.GameMapIndex = level;
+                sheet.SortIndex = level;
+                sheet.GridStreamChanged = true;
                 bool hasVisitedTiles = false;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -63,19 +151,19 @@ namespace WhereAreWe.EyeOfTheBeholder
                     hasVisitedTiles = true;
                     if (geometry == null)
                         continue;
-                    for (int i = 0; i < directions.Length; i++)
+                    for (int i = 0; i < Directions.Length; i++)
                     {
                         var edge = geometry.EdgeAt(tile, (DungeonFacing)i);
-                        square.Line(directions[i], edge == DungeonEdge.Wall ? wall : edge == DungeonEdge.Door ? door : open);
+                        square.Line(Directions[i], edge == DungeonEdge.Wall ? wall : edge == DungeonEdge.Door ? door : open);
                     }
                 }
-                if (hasVisitedTiles)
+                if (hasVisitedTiles || sheet.GetAllNotes().Length > 0)
                     sheets.Add(sheet);
                 else
                     sheet.Dispose();
             }
 
-            return new MapBook(sheets) { Title = "Eye of the Beholder I" };
+            return new MapBook(sheets) { Title = BookTitle };
         }
     }
 }

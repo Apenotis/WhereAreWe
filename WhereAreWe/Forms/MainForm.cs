@@ -5080,12 +5080,18 @@ namespace WhereAreWe
                     return;
             }
 
+            if (gameChanged && game != GameNames.EyeOfTheBeholder1 && eobMap != null && !eobMap.IsDisposed)
+            {
+                eobMap.Close();
+                if (!eobMap.IsDisposed)
+                    return;
+            }
+
             if (m_hacker != null)
                 m_hacker.Stop();
             ApplyGameProfile(game, emulator);
             if (gameChanged && game != GameNames.EyeOfTheBeholder1)
             {
-                eobMap?.Close();
                 string map = AutoLoadFile;
                 if (map != Global.InternalMapString && !File.Exists(map))
                     map = Games.MapForGame(game);
