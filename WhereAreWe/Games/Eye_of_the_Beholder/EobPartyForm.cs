@@ -14,6 +14,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             Dock = DockStyle.Top, Height = 155, View = View.Details, FullRowSelect = true,
             MultiSelect = false, HideSelection = false
         };
+        private readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill };
         private readonly ListView inventory = CreateDetailsList();
         private readonly ListView spells = CreateDetailsList();
 
@@ -41,7 +42,6 @@ namespace WhereAreWe.EyeOfTheBeholder
             spells.Columns.Add(german ? "Magie" : "School", 100);
             spells.Columns.Add(german ? "Zauber" : "Spell", 250);
             spells.Columns.Add(german ? "Zustand" : "Status", 125);
-            var tabs = new TabControl { Dock = DockStyle.Fill };
             var carried = new TabPage(german ? "Inventar" : "Inventory");
             carried.Controls.Add(inventory);
             tabs.TabPages.Add(carried);
@@ -53,6 +53,12 @@ namespace WhereAreWe.EyeOfTheBeholder
             Controls.Add(characters);
             Controls.Add(status);
             UpdateParty(null);
+        }
+
+        internal void SelectDetailsTab(int index)
+        {
+            if (index >= 0 && index < tabs.TabCount)
+                tabs.SelectedIndex = index;
         }
 
         internal void UpdateParty(EobCharacter[] party)

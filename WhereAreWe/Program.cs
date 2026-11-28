@@ -83,6 +83,14 @@ namespace WhereAreWe.Properties
             set { this[nameof(XeenEnglishDataDirectory)] = value; }
         }
 
+        [UserScopedSetting]
+        [DefaultSettingValue("ScummVM")]
+        public string EobEmulator
+        {
+            get { return (string)this[nameof(EobEmulator)]; }
+            set { this[nameof(EobEmulator)] = value; }
+        }
+
         internal bool UsesScummVm
         {
             get { return Environment.Is64BitProcess && Game == GameNames.MightAndMagic45 && XeenEmulator == "ScummVM"; }

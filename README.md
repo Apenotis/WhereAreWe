@@ -21,7 +21,9 @@ Weitere Details stehen im [Änderungsprotokoll](WhereAreWe/Extensions/Aenderunge
 
 ### Eye of the Beholder I
 
-Mit dem Spielprofil **Eye of the Beholder I → ScummVM** öffnet sich die Live-Karte. Getestet mit der deutschen DOS-Ausgabe und dem offiziellen ScummVM 2026.4.0 für Windows x64. Starte ScummVM separat und lade die Partie. Die Karte zeigt erkundete Felder, Wände, Türen und die Blickrichtung. Sie folgt der aktuellen Ebene oder zeigt eine ausgewählte Ebene. Erkundete Ebenen können als WhereAreWe-Kartenbuch (`.waw`) gespeichert werden.
+Wähle im Spielprofil **Eye of the Beholder I** und **DOSBox** oder **ScummVM**. Starte das Spiel separat und lade eine Partie. Die Live-Karte verbindet sich automatisch. Sie zeigt erkundete Felder, Wände, Türen, Hebel, Türknöpfe und die Blickrichtung. Wähle die aktuelle oder eine feste Ebene und passe den erkundeten Bereich an die Fenstergröße an. Erkundete Ebenen lassen sich als WhereAreWe-Kartenbuch (`.waw`) speichern.
+
+Getestet mit **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**, jeweils mit der deutschen DOS-Ausgabe 1.4 und der englischen GOG-Ausgabe 1.7. WhereAreWe benötigt für EOB1 den Windows-x64-Build.
 
 - Per Rechtsklick auf ein Kartenfeld kannst du eine Notiz und ein optionales Symbol setzen. **Notizen suchen** springt bei Doppelklick zum Fundort.
 - Mit **Kartenbuch öffnen** setzt du die Kartierung in einem gespeicherten EOB1-Kartenbuch fort.
@@ -49,7 +51,9 @@ See the [changelog](WhereAreWe/Extensions/Changes.en.html) for the full list. Th
 
 ### Eye of the Beholder I
 
-Select **Eye of the Beholder I → ScummVM** in the game profile to open the live map. Tested with the German DOS edition and the official ScummVM 2026.4.0 Windows x64 build. Start ScummVM separately and load a game. The map shows explored tiles, walls, doors, and party facing. It can follow the current level or display a selected level. Save explored levels as a WhereAreWe map book (`.waw`).
+Choose **Eye of the Beholder I** and **DOSBox** or **ScummVM** in the game profile. Start the game separately and load a party. The live map connects automatically and shows explored tiles, walls, doors, levers, door buttons, and party facing. Follow the current level or select another level, and fit the explored area to the window. Explored levels can be saved as a WhereAreWe map book (`.waw`).
+
+Tested with **DOSBox 0.74-3** and **ScummVM 2026.4.0 (Windows x64)**, each with the German DOS 1.4 edition and the English GOG 1.7 edition. The EOB1 profile requires the Windows x64 build of WhereAreWe.
 
 - Right-click a tile to add a note and optional symbol. Double-click a result in **Find notes** to highlight that tile.
 - Use **Open map book** to continue mapping in a saved EOB1 map book.

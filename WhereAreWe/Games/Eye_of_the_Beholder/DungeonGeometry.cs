@@ -4,6 +4,7 @@ using System.Drawing;
 namespace WhereAreWe.EyeOfTheBeholder
 {
     internal enum DungeonEdge { Open, Wall, Door }
+    internal enum DungeonWallFeature { None, DoorButton, LeverOn, LeverOff }
 
     internal sealed class DungeonGeometry
     {
@@ -15,11 +16,13 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal const int WallFlagCount = 256;
         private readonly byte[] blocks;
         private readonly byte[] wallFlags;
+        private readonly byte[] specialWallTypes;
 
-        internal DungeonGeometry(byte[] blocks, byte[] wallFlags)
+        internal DungeonGeometry(byte[] blocks, byte[] wallFlags, byte[] specialWallTypes = null)
         {
             this.blocks = blocks;
             this.wallFlags = wallFlags;
+            this.specialWallTypes = specialWallTypes;
         }
 
         internal bool WasVisited(int block) => (blocks[block * BlockRecordSize + VisitFlagsOffset] & 2) != 0;
@@ -49,7 +52,28 @@ namespace WhereAreWe.EyeOfTheBeholder
             return true;
         }
 
+        internal DungeonWallFeature FeatureAt(Point tile, DungeonFacing direction)
+        {
+            if (specialWallTypes == null)
+                return DungeonWallFeature.None;
+            switch (specialWallTypes[WallId(tile, direction)])
+            {
+                case 1: return DungeonWallFeature.DoorButton;
+                case 3: return DungeonWallFeature.LeverOn;
+                case 4: return DungeonWallFeature.LeverOff;
+                default: return DungeonWallFeature.None;
+            }
+        }
+
         internal DungeonEdge EdgeAt(Point tile, DungeonFacing direction)
+        {
+            var flags = wallFlags[WallId(tile, direction)];
+            if ((flags & 8) != 0)
+                return DungeonEdge.Door;
+            return (flags & 1) != 0 ? DungeonEdge.Open : DungeonEdge.Wall;
+        }
+
+        private byte WallId(Point tile, DungeonFacing direction)
         {
             int block = tile.Y * DungeonPosition.GridSize + tile.X;
             // Kyra uses the opposite face of the destination block for movement and rendering.
@@ -64,12 +88,7 @@ namespace WhereAreWe.EyeOfTheBeholder
 
             int neighbor = (block + delta + BlocksPerLevel) % BlocksPerLevel;
             int opposite = (int)direction ^ 2;
-            byte id = blocks[neighbor * BlockRecordSize + opposite];
-            var flags = wallFlags[id];
-            if ((flags & 8) != 0)
-                return DungeonEdge.Door;
-
-            return (flags & 1) != 0 ? DungeonEdge.Open : DungeonEdge.Wall;
+            return blocks[neighbor * BlockRecordSize + opposite];
         }
     }
 }

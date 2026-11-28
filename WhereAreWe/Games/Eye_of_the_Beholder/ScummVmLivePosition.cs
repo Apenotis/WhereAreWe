@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace WhereAreWe.EyeOfTheBeholder
 {
-    internal sealed class ScummVmLivePosition : IDisposable
+    internal sealed class ScummVmLivePosition : IEobLiveSession
     {
         // Official Windows x64 build of ScummVM 2026.4.0. The executable hash
         // binds the addresses to this layout, and the vtable identifies EOB I.
@@ -16,6 +16,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         private const int EngineAddress = 0x76A9DB8;
         private const int EobVtable = 0x6A14F20;
         private const int PositionAddress = 0x420;
+        private const int SpecialWallTypesPointer = 0x2D8;
         private const int WallFlagsPointer = 0x2E0;
         private const int LevelBlocksPointer = 0x2F0;
         private const int ItemCountAddress = 0x3304;
@@ -90,9 +91,9 @@ namespace WhereAreWe.EyeOfTheBeholder
             }
         }
 
-        internal bool TryRead(out DungeonPosition position) => TryReadPosition(out _, out position);
+        public bool TryRead(out DungeonPosition position) => TryReadPosition(out _, out position);
 
-        internal bool TryReadMap(out DungeonPosition position, out DungeonGeometry geometry)
+        public bool TryReadMap(out DungeonPosition position, out DungeonGeometry geometry)
         {
             geometry = null;
             if (!TryReadPosition(out long engine, out position))
@@ -110,11 +111,14 @@ namespace WhereAreWe.EyeOfTheBeholder
                 return false;
 
             position = confirmedPosition;
-            geometry = new DungeonGeometry(blocks, flags);
+            var features = new byte[DungeonGeometry.WallFlagCount];
+            bool hasFeatures = ReadPointer(engine + SpecialWallTypesPointer, pointers, out long featureAddress)
+                && TryRead(featureAddress, features);
+            geometry = new DungeonGeometry(blocks, flags, hasFeatures ? features : null);
             return true;
         }
 
-        internal EobCharacter[] ReadParty()
+        public EobCharacter[] ReadParty()
         {
             if (!TryReadPosition(out long engine, out _))
                 return null;
@@ -129,7 +133,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             return EobCharacter.ReadNative(records);
         }
 
-        internal EobPartyDetails ReadPartyDetails(EobCharacter character)
+        public EobPartyDetails ReadPartyDetails(EobCharacter character)
         {
             if (character == null || !TryReadPosition(out long engine, out _))
                 return null;
@@ -210,7 +214,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             return TryRead(address, buffer) ? EobCharacter.DecodeText(buffer, 0, size) : "";
         }
 
-        internal EobEncounter[] ReadEncounters(DungeonPosition position, DungeonGeometry geometry)
+        public EobEncounter[] ReadEncounters(DungeonPosition position, DungeonGeometry geometry)
         {
             if (!TryReadPosition(out long engine, out var before) || !SamePosition(position, before))
                 return Array.Empty<EobEncounter>();

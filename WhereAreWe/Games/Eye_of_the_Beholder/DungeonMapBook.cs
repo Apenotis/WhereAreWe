@@ -10,6 +10,8 @@ namespace WhereAreWe.EyeOfTheBeholder
         private DungeonExploration exploration = new DungeonExploration();
         private readonly Dictionary<int, DungeonGeometry> levels = new Dictionary<int, DungeonGeometry>();
 
+        private readonly Dictionary<int, Dictionary<int, DungeonWallFeature>> wallMarkers =
+            new Dictionary<int, Dictionary<int, DungeonWallFeature>>();
         private readonly Dictionary<int, MapSheet> savedSheets = new Dictionary<int, MapSheet>();
         internal const string BookTitle = "Eye of the Beholder I";
 
@@ -30,9 +32,32 @@ namespace WhereAreWe.EyeOfTheBeholder
                 levels[position.Level] = geometry;
             }
 
-            return newTile || geometryChanged || previous == null || previous.Level != position.Level
+            bool markerChanged = RememberFacedFeature(position, geometry);
+            return newTile || geometryChanged || markerChanged || previous == null || previous.Level != position.Level
                 || previous.Block != position.Block || previous.Facing != position.Facing;
         }
+
+        private static int MarkerKey(Point tile, DungeonFacing facing) =>
+            (tile.Y * DungeonPosition.GridSize + tile.X) * 4 + (int)facing;
+
+        private bool RememberFacedFeature(DungeonPosition position, DungeonGeometry geometry)
+        {
+            var feature = geometry?.FeatureAt(position.Tile, position.Facing) ?? DungeonWallFeature.None;
+            if (feature == DungeonWallFeature.None)
+                return false;
+
+            if (!wallMarkers.TryGetValue(position.Level, out var markers))
+                wallMarkers.Add(position.Level, markers = new Dictionary<int, DungeonWallFeature>());
+            int key = MarkerKey(position.Tile, position.Facing);
+            if (markers.TryGetValue(key, out var existing) && existing == feature)
+                return false;
+            markers[key] = feature;
+            return true;
+        }
+
+        internal DungeonWallFeature WallFeatureAt(int level, Point tile, DungeonFacing facing) =>
+            wallMarkers.TryGetValue(level, out var markers)
+            && markers.TryGetValue(MarkerKey(tile, facing), out var feature) ? feature : DungeonWallFeature.None;
 
         internal MapNote NoteAt(int level, Point tile) =>
             savedSheets.TryGetValue(level, out var sheet) ? sheet.NoteAtPoint(tile) : null;
@@ -79,7 +104,17 @@ namespace WhereAreWe.EyeOfTheBeholder
             exploration = new DungeonExploration();
             levels.Clear();
             foreach (var entry in replacement)
+            {
                 savedSheets.Add(entry.Key, entry.Value);
+                var markers = new Dictionary<int, DungeonWallFeature>();
+                foreach (string value in (entry.Value.EobWallMarkers ?? "").Split(','))
+                {
+                    if (int.TryParse(value, out int packed) && packed > 0 && packed < 32 * 32 * 16 && (packed & 3) != 0)
+                        markers[packed / 4] = (DungeonWallFeature)(packed & 3);
+                }
+                if (markers.Count > 0)
+                    wallMarkers.Add(entry.Key, markers);
+            }
             return true;
         }
 
@@ -88,6 +123,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             foreach (var sheet in savedSheets.Values)
                 sheet.Dispose();
             savedSheets.Clear();
+            wallMarkers.Clear();
         }
 
         internal DungeonEdge EdgeAt(int level, Point tile, DungeonFacing direction)
@@ -137,6 +173,9 @@ namespace WhereAreWe.EyeOfTheBeholder
                 sheet.GameMapIndex = level;
                 sheet.SortIndex = level;
                 sheet.GridStreamChanged = true;
+                if (wallMarkers.TryGetValue(level, out var markers))
+                    sheet.EobWallMarkers = string.Join(",", System.Linq.Enumerable.Select(markers,
+                        marker => marker.Key * 4 + (int)marker.Value));
                 bool hasVisitedTiles = false;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)

@@ -95,6 +95,12 @@ namespace WhereAreWe
         private ManualResetEvent m_evtShutdown = new ManualResetEvent(false);
         private MapBook m_mapBook;
         private EyeOfTheBeholder.DungeonMapForm eobMap;
+        private ToolStripMenuItem eobMapMenu;
+        private string legacyItemsText;
+        private string legacySpellsText;
+        private string legacyEncountersText;
+
+        private bool IsEobProfile => Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1;
         private MapCartography m_lastCartography = null;
         private MapLabel m_labelAtCursor = null;
         private MapLabel m_labelBeforeMove = null;
@@ -278,8 +284,9 @@ namespace WhereAreWe
                         SaveProfileSettings();
                 });
             menuGame.DropDownItems.Insert(1, shortcutItem);
-            menuGame.DropDownItems.Insert(2, new ToolStripMenuItem(
-                ProfileText("Eye of the Beholder I – Karte…", "Eye of the Beholder I – Map…"), null, (sender, args) => ShowEyeOfTheBeholderMap()));
+            eobMapMenu = new ToolStripMenuItem(ProfileText("EOB1-Karte anzeigen", "Show EOB1 map"),
+                null, (sender, args) => ShowEyeOfTheBeholderMap());
+            menuGame.DropDownItems.Insert(2, eobMapMenu);
             menuGame.DropDownOpening += (sender, args) =>
                 shortcutItem.Visible = !Properties.Settings.Default.UsesScummVm &&
                     Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder1 &&
@@ -288,6 +295,9 @@ namespace WhereAreWe
             menuHelp.DropDownItems.Add(new ToolStripMenuItem(
                 ProfileText("Switch to English", "Auf Deutsch wechseln"), null, (sender, args) => ChangeInterfaceLanguage()));
             Extended.ScummVmBridge.AttachUi(this, Extended.GermanUi.IsGerman);
+            legacyItemsText = miGameShowItems.Text;
+            legacySpellsText = miGameShowSpells.Text;
+            legacyEncountersText = miGameShowEncounters.Text;
 
             // These items must match the order of the first entries in the Action enum
             m_menuItems = new ToolStripMenuItem[] { miFileNew, miFileOpen, miFileSave, miFileSaveAs, miFileExportPNG, miFileExportZIP, miFileExit, 
@@ -967,7 +977,8 @@ namespace WhereAreWe
 
         private void SetCaption()
         {
-            string strTitle = "Where Are We? - " + DisplayFileName() + (m_bUnsaved && !String.IsNullOrEmpty(m_strCurrentFile) ? "*" : "");
+            string strTitle = "Where Are We? - " + (IsEobProfile ? Games.ShortName(GameNames.EyeOfTheBeholder1)
+                : DisplayFileName() + (m_bUnsaved && !String.IsNullOrEmpty(m_strCurrentFile) ? "*" : ""));
             if (Global.Debug)
                 strTitle = GetDebugTitle(strTitle);
 
@@ -3880,6 +3891,12 @@ namespace WhereAreWe
                     return;
                 }
 
+                if (eobMap != null && !eobMap.IsDisposed && !eobMap.ConfirmNotes())
+                {
+                    e.Cancel = true;
+                    return;
+                }
+
                 m_bShuttingDown = true;
                 m_evtShutdown.Set();
                 Application.DoEvents();
@@ -4584,10 +4601,19 @@ namespace WhereAreWe
         private void ShowEyeOfTheBeholderMap()
         {
             if (eobMap == null || eobMap.IsDisposed)
-                eobMap = new EyeOfTheBeholder.DungeonMapForm(ProfileText("de", "en") == "de");
-            if (!eobMap.Visible)
-                eobMap.Show(this);
-            eobMap.Activate();
+            {
+                eobMap = new EyeOfTheBeholder.DungeonMapForm(ProfileText("de", "en") == "de")
+                {
+                    TopLevel = false,
+                    FormBorderStyle = FormBorderStyle.None,
+                    Dock = DockStyle.Fill,
+                    MinimumSize = Size.Empty
+                };
+                panelMain.Controls.Add(eobMap);
+                eobMap.Show();
+            }
+            eobMap.SetEmulator(Properties.Settings.Default.EobEmulator == "DOSBox");
+            eobMap.BringToFront();
         }
 
         public MemoryHacker Hacker { get { return m_hacker; } }
@@ -4976,7 +5002,7 @@ namespace WhereAreWe
         {
             bool german = ProfileText("de", "en") == "de";
             var settings = Properties.Settings.Default;
-            string currentEmulator = currentGame == GameNames.EyeOfTheBeholder1 ? "ScummVM"
+            string currentEmulator = currentGame == GameNames.EyeOfTheBeholder1 ? settings.EobEmulator
                 : currentGame == GameNames.MightAndMagic45 ? settings.XeenEmulator : "DOSBox";
             using (var dialog = new GameProfileForm(german, Environment.Is64BitProcess, currentGame, currentEmulator))
             {
@@ -4988,11 +5014,13 @@ namespace WhereAreWe
 
         private void ApplyGameProfile(GameNames game, string emulator)
         {
-            if (emulator == "DOSBox")
+            if (emulator == "DOSBox" && game != GameNames.EyeOfTheBeholder1)
                 OfferShortcutSetup(game);
             var settings = Properties.Settings.Default;
             if (game == GameNames.MightAndMagic45)
                 settings.XeenEmulator = emulator;
+            else if (game == GameNames.EyeOfTheBeholder1)
+                settings.EobEmulator = emulator;
             settings.Game = game;
             settings.WizardRun = true;
         }
@@ -5066,7 +5094,9 @@ namespace WhereAreWe
                 return;
 
             bool gameChanged = game != settings.Game;
-            if (!gameChanged && (game != GameNames.MightAndMagic45 || settings.XeenEmulator == emulator))
+            bool emulatorChanged = game == GameNames.MightAndMagic45 ? settings.XeenEmulator != emulator
+                : game == GameNames.EyeOfTheBeholder1 && settings.EobEmulator != emulator;
+            if (!gameChanged && !emulatorChanged)
                 return;
 
             if (gameChanged && m_bUnsaved)
@@ -7476,6 +7506,13 @@ namespace WhereAreWe
 
         private void MenuGameViewParty()
         {
+            if (IsEobProfile)
+            {
+                ShowEyeOfTheBeholderMap();
+                eobMap.ShowParty();
+                return;
+            }
+
             m_showNext = new ShowNext(ShowNextType.PartyWindow);
         }
 
@@ -7614,6 +7651,13 @@ namespace WhereAreWe
 
         private void MenuGameShowEncounters()
         {
+            if (IsEobProfile)
+            {
+                ShowEyeOfTheBeholderMap();
+                eobMap.ShowEncounters();
+                return;
+            }
+
             Properties.Settings.Default.ShowEncounters = !Properties.Settings.Default.ShowEncounters;
             if (!Properties.Settings.Default.ShowEncounters && Global.FormVisible(m_formEncounters))
                 m_formEncounters.Close();
@@ -7627,6 +7671,13 @@ namespace WhereAreWe
 
         private void MenuGameShowSpells()
         {
+            if (IsEobProfile)
+            {
+                ShowEyeOfTheBeholderMap();
+                eobMap.ShowParty(1);
+                return;
+            }
+
             if (CheckLastShortcut(Action.GameShowSpells))
                 return;
 
@@ -7660,7 +7711,41 @@ namespace WhereAreWe
 
         public void UpdateGameMenu()
         {
-            miGameShowEncounters.Checked = Properties.Settings.Default.ShowEncounters;
+            bool eob = IsEobProfile;
+            bool hasProfile = Properties.Settings.Default.Game != GameNames.None;
+            eobMapMenu.Available = eob;
+            menuMaps.Available = !eob;
+            miGameViewParty.Available = hasProfile && (eob || m_hacker != null);
+            miGameShowItems.Available = hasProfile;
+            miGameShowSpells.Available = hasProfile;
+            miGameShowEncounters.Available = hasProfile;
+
+            foreach (var item in new ToolStripItem[]
+            {
+                miGameLaunchCurrent, miGameShowMonsters, miGameShowInfo,
+                miGameShowShops, miGameQuickRef, miGameEditRoster, miGameCreationAssistant,
+                miGameTrainingAssistant, miGameResetHacker, miGameRemoveMonsters, miGameResetMonsters,
+                toolStripSeparator12, toolStripSeparator13
+            })
+                item.Available = !eob && hasProfile;
+
+            var game = Properties.Settings.Default.Game;
+            var adapterType = m_hacker?.GetType();
+            miGameShowQuests.Available = !eob && adapterType?.GetMethod(nameof(MemoryHacker.GetQuestInfo))?.DeclaringType is Type quests
+                && quests != typeof(MemoryHacker);
+            miGameShowShops.Available = !eob && adapterType?.GetMethod(nameof(MemoryHacker.GetShopInfo))?.DeclaringType is Type shops
+                && shops != typeof(MemoryHacker);
+            miGameCreationAssistant.Available = !eob && hasProfile
+                && game != GameNames.Wizardry2 && game != GameNames.Wizardry3 && game != GameNames.Wizardry4;
+            miGameTrainingAssistant.Available = !eob && m_hacker?.UsesTrainingAssistant == true;
+            miGameRemoveMonsters.Available = miGameResetMonsters.Available = !eob && m_hacker?.HasRoamingMonsters == true;
+            miGameScripts.Available = !eob && m_hacker?.HasScripts == true;
+            miGameEditCartography.Available = !eob && m_hacker?.HasCartography == true;
+            toolStripSeparator11.Available = hasProfile;
+            miGameShowItems.Text = eob ? ProfileText("&Inventar anzeigen", "Show &inventory") : legacyItemsText;
+            miGameShowSpells.Text = eob ? ProfileText("&Vorbereitete Zauber anzeigen", "Show prepared &spells") : legacySpellsText;
+            miGameShowEncounters.Text = eob ? ProfileText("&Begegnungen anzeigen", "Show &encounters") : legacyEncountersText;
+            miGameShowEncounters.Checked = !eob && Properties.Settings.Default.ShowEncounters;
         }
 
         public void CheckSpells()
@@ -8948,6 +9033,13 @@ namespace WhereAreWe
 
         private void MenuGameShowItems()
         {
+            if (IsEobProfile)
+            {
+                ShowEyeOfTheBeholderMap();
+                eobMap.ShowParty(0);
+                return;
+            }
+
             if (!CheckHackerRunning(false))
                 return;
 
@@ -9353,8 +9445,8 @@ namespace WhereAreWe
 
         private void menuGame_DropDownOpening(object sender, EventArgs e)
         {
+            UpdateGameMenu();
             miGameLaunchCurrent.Enabled = !m_bExportingMaps;
-            miGameShowEncounters.Checked = Properties.Settings.Default.ShowEncounters;
             if (Properties.Settings.Default.UsesScummVm)
             {
                 miGameLaunchCurrent.Text = ProfileText("&Starthilfe für ScummVM …",

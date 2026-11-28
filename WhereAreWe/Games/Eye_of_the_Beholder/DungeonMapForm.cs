@@ -17,12 +17,13 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly ComboBox levels = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 125 };
         private readonly Button export = new Button { AutoSize = true, Enabled = false };
         private readonly Timer liveTimer = new Timer { Interval = 100 };
-        private ScummVmLivePosition live;
+        private IEobLiveSession live;
         private EobPartyForm partyForm;
         private EobEncounterForm encounterForm;
         private long nextPartyRead;
         private string bookPath;
         private bool notesChanged;
+        private bool useDosBox;
         private bool tracking;
         private bool connecting;
         private DateTime nextDiscovery;
@@ -58,21 +59,33 @@ namespace WhereAreWe.EyeOfTheBeholder
             search.Click += FindNotes;
             toolbar.Controls.Add(search);
             var party = new Button { Text = Local("Gruppe…", "Party…"), AutoSize = true };
-            party.Click += ShowParty;
+            party.Click += (sender, args) => ShowParty();
             toolbar.Controls.Add(party);
-            var encounters = new Button { Text = Local("Begegnungen…", "Encounters…"), AutoSize = true };
-            encounters.Click += ShowEncounters;
-            toolbar.Controls.Add(encounters);
+            var encountersButton = new Button { Text = Local("Begegnungen…", "Encounters…"), AutoSize = true };
+            encountersButton.Click += (sender, args) => ShowEncounters();
+            toolbar.Controls.Add(encountersButton);
             liveTimer.Tick += (sender, args) => PollLive();
             status.Margin = new Padding(5, 8, 3, 3);
             status.Text = Local("Positionsimport aus ScummVM-Spielständen", "Position import from ScummVM saves");
             toolbar.Controls.Add(status);
-            grid = new DungeonGrid(mapBook) { Dock = DockStyle.Fill };
+            grid = new DungeonGrid(mapBook, german) { Dock = DockStyle.Fill };
             grid.NoteRequested += EditNote;
+            var mapView = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 202 };
+            mapView.Items.Add(Local("Erkundeten Bereich einpassen", "Fit explored area"));
+            mapView.Items.Add(Local("Ganze Ebene", "Entire level"));
+            mapView.SelectedIndex = 0;
+            mapView.SelectedIndexChanged += (sender, args) =>
+            {
+                grid.FitExplored = mapView.SelectedIndex == 0;
+                grid.Invalidate();
+            };
+            toolbar.Controls.Add(mapView);
             FormClosing += (sender, args) => args.Cancel = !ConfirmNotes();
             Controls.Add(grid);
             Controls.Add(toolbar);
         }
+
+        private Form WindowOwner => TopLevel ? this : Parent?.FindForm();
 
         private string Local(string de, string en) => german ? de : en;
 
@@ -84,7 +97,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ScummVM", "Saved games")
             })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog(WindowOwner) != DialogResult.OK)
                     return;
                 if (!ScummVmSavePosition.TryRead(dialog.FileName, out var position))
                 {
@@ -110,8 +123,9 @@ namespace WhereAreWe.EyeOfTheBeholder
             connecting = true;
             try
             {
-                var connection = await Task.Run(FindRunningGame);
-                if (!tracking || IsDisposed)
+                bool requestedDosBox = useDosBox;
+                var connection = await Task.Run(() => FindRunningGame(requestedDosBox));
+                if (!tracking || IsDisposed || requestedDosBox != useDosBox)
                 {
                     connection?.Dispose();
                     return;
@@ -125,15 +139,27 @@ namespace WhereAreWe.EyeOfTheBeholder
             }
         }
 
-        private static ScummVmLivePosition FindRunningGame()
+        internal void SetEmulator(bool dosBox)
         {
-            var processes = Process.GetProcessesByName("scummvm");
-            ScummVmLivePosition result = null;
+            if (useDosBox == dosBox)
+                return;
+            StopLive();
+            useDosBox = dosBox;
+            encounterForm?.Close();
+            partyForm?.Close();
+            StartLive();
+        }
+
+        private static IEobLiveSession FindRunningGame(bool dosBox)
+        {
+            var processes = Process.GetProcessesByName(dosBox ? "dosbox" : "scummvm");
+            IEobLiveSession result = null;
             try
             {
                 foreach (var process in processes)
                 {
-                    var candidate = ScummVmLivePosition.TryConnect(process);
+                    IEobLiveSession candidate = dosBox ? (IEobLiveSession)DosBoxEobSession.TryConnect(process)
+                        : ScummVmLivePosition.TryConnect(process);
                     if (candidate == null)
                         continue;
                     if (!candidate.TryRead(out _))
@@ -192,19 +218,22 @@ namespace WhereAreWe.EyeOfTheBeholder
             {
                 StopLive();
                 liveTimer.Dispose();
+                partyForm?.Dispose();
+                encounterForm?.Dispose();
                 mapBook.Dispose();
             }
             base.Dispose(disposing);
         }
 
-        private void ShowParty(object sender, EventArgs e)
+        internal void ShowParty(int detailsTab = -1)
         {
             if (partyForm == null || partyForm.IsDisposed)
                 partyForm = new EobPartyForm(german);
             if (!partyForm.Visible)
-                partyForm.Show(this);
+                partyForm.Show(WindowOwner);
             nextPartyRead = 0;
             RefreshParty();
+            partyForm.SelectDetailsTab(detailsTab);
             partyForm.Activate();
         }
 
@@ -222,12 +251,12 @@ namespace WhereAreWe.EyeOfTheBeholder
             partyForm.UpdateDetails(live?.ReadPartyDetails(selected));
         }
 
-        private void ShowEncounters(object sender, EventArgs e)
+        internal void ShowEncounters()
         {
             if (encounterForm == null || encounterForm.IsDisposed)
                 encounterForm = new EobEncounterForm(german);
             if (!encounterForm.Visible)
-                encounterForm.Show(this);
+                encounterForm.Show(WindowOwner);
             encounterForm.Activate();
         }
 
@@ -249,11 +278,11 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         private string BookFilter => Local("WhereAreWe-Kartenbuch", "WhereAreWe map book") + "|*.waw";
 
-        private bool ConfirmNotes()
+        internal bool ConfirmNotes()
         {
             if (!notesChanged)
                 return true;
-            var answer = MessageBox.Show(this, Local("Geänderte Kartennotizen speichern?", "Save changes to map notes?"),
+            var answer = MessageBox.Show(WindowOwner, Local("Geänderte Kartennotizen speichern?", "Save changes to map notes?"),
                 Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             return answer == DialogResult.No || (answer == DialogResult.Yes && SaveMapBook());
         }
@@ -262,7 +291,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         {
             using (var dialog = new OpenFileDialog { Filter = BookFilter })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK || !ConfirmNotes())
+                if (dialog.ShowDialog(WindowOwner) != DialogResult.OK || !ConfirmNotes())
                     return;
                 MapBook book = null;
                 try
@@ -270,7 +299,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                     book = new Serializer().Load(dialog.FileName);
                     if (!mapBook.TryOpen(book))
                     {
-                        MessageBox.Show(this, Local("Das ist kein EOB1-Kartenbuch.", "This is not an EOB1 map book."), Text);
+                        MessageBox.Show(WindowOwner, Local("Das ist kein EOB1-Kartenbuch.", "This is not an EOB1 map book."), Text);
                         return;
                     }
                     book = null; // The map now owns these sheets.
@@ -283,7 +312,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException || ex is FormatException)
                 {
-                    MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(WindowOwner, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 finally
                 {
@@ -304,7 +333,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 FileName = bookPath ?? "Eye of the Beholder I.waw"
             })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog(WindowOwner) != DialogResult.OK)
                     return false;
 
                 var book = mapBook.CreateMapBook(LevelTitle);
@@ -317,7 +346,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(WindowOwner, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return false;
                 }
                 finally
@@ -365,7 +394,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 dialog.Controls.Add(header);
                 dialog.CancelButton = cancel;
                 dialog.ActiveControl = note;
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if (dialog.ShowDialog(WindowOwner) != DialogResult.OK)
                     return;
                 mapBook.SetNote(level, tile, note.Text, symbol.Text, LevelTitle);
                 notesChanged = true;
@@ -408,7 +437,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 dialog.Controls.Add(matches);
                 dialog.Controls.Add(query);
                 refresh();
-                dialog.ShowDialog(this);
+                dialog.ShowDialog(WindowOwner);
             }
         }
 
@@ -425,62 +454,127 @@ namespace WhereAreWe.EyeOfTheBeholder
         private sealed class DungeonGrid : Control
         {
             private readonly DungeonMapBook mapBook;
+            private readonly bool german;
+            private readonly ToolTip wallTip = new ToolTip();
+            private string wallTipText = "";
 
             internal int Level { get; set; }
             internal Point? Highlight { get; set; }
             internal event Action<int, Point> NoteRequested;
             private int DisplayLevel => Level == 0 ? mapBook.Current?.Level ?? 0 : Level;
 
+            internal bool FitExplored { get; set; } = true;
+
+            private DungeonViewport GetViewport(int level)
+            {
+                int size = DungeonPosition.GridSize;
+                var whole = new Rectangle(0, 0, size, size);
+                if (!FitExplored)
+                    return new DungeonViewport(whole, ClientSize);
+
+                Rectangle explored = Rectangle.Empty;
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    if (!mapBook.IsVisited(level, new Point(x, y)))
+                        continue;
+
+                    var tile = new Rectangle(x, y, 1, 1);
+                    explored = explored.IsEmpty ? tile : Rectangle.Union(explored, tile);
+                }
+                if (Highlight is Point highlighted)
+                {
+                    var tile = new Rectangle(highlighted, new Size(1, 1));
+                    explored = explored.IsEmpty ? tile : Rectangle.Union(explored, tile);
+                }
+                return new DungeonViewport(DungeonViewport.FitExplored(explored, whole), ClientSize);
+            }
+
             protected override void OnMouseUp(MouseEventArgs e)
             {
                 base.OnMouseUp(e);
-                int size = DungeonPosition.GridSize;
-                int cell = Math.Min(ClientSize.Width - 24, ClientSize.Height - 24) / size;
-                if (e.Button != MouseButtons.Right || cell <= 0 || DisplayLevel == 0)
-                    return;
-                int x = e.X - (ClientSize.Width - cell * size) / 2;
-                int y = e.Y - (ClientSize.Height - cell * size) / 2;
-                if (x >= 0 && y >= 0 && x < cell * size && y < cell * size)
-                    NoteRequested?.Invoke(DisplayLevel, new Point(x / cell, y / cell));
+                int level = DisplayLevel;
+                if (e.Button == MouseButtons.Right && level != 0 && GetViewport(level).TryTileAt(e.Location, out var tile))
+                    NoteRequested?.Invoke(level, tile);
             }
 
-            internal DungeonGrid(DungeonMapBook mapBook)
+            internal DungeonGrid(DungeonMapBook mapBook, bool german)
             {
                 this.mapBook = mapBook;
+                this.german = german;
                 DoubleBuffered = true;
                 ResizeRedraw = true;
                 BackColor = Color.White;
             }
 
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                    wallTip.Dispose();
+                base.Dispose(disposing);
+            }
+
+            protected override void OnMouseMove(MouseEventArgs e)
+            {
+                base.OnMouseMove(e);
+                var viewport = GetViewport(DisplayLevel);
+                string text = "";
+                if (viewport.TryTileAt(e.Location, out var tile))
+                {
+                    var bounds = new Rectangle(viewport.OriginOf(tile), new Size(viewport.Cell, viewport.Cell));
+                    int radius = Math.Max(4, viewport.Cell / 5);
+                    for (int direction = 0; direction < 4; direction++)
+                    {
+                        var feature = mapBook.WallFeatureAt(DisplayLevel, tile, (DungeonFacing)direction);
+                        if (feature == DungeonWallFeature.None)
+                            continue;
+
+                        Point center = WallMarkerPoint(bounds, (DungeonFacing)direction);
+                        if (Math.Abs(e.X - center.X) <= radius && Math.Abs(e.Y - center.Y) <= radius)
+                        {
+                            text = feature == DungeonWallFeature.DoorButton ? (german ? "Türknopf" : "Door button")
+                                : feature == DungeonWallFeature.LeverOn ? (german ? "Hebel · Stellung 1" : "Lever · position 1")
+                                : (german ? "Hebel · Stellung 2" : "Lever · position 2");
+                            break;
+                        }
+                    }
+                }
+                if (text != wallTipText)
+                {
+                    wallTipText = text;
+                    wallTip.SetToolTip(this, text);
+                }
+            }
+
             protected override void OnPaint(PaintEventArgs e)
             {
                 base.OnPaint(e);
-                int size = DungeonPosition.GridSize;
-                int cell = Math.Min(ClientSize.Width - 24, ClientSize.Height - 24) / size;
-                if (cell <= 0)
-                    return;
-                int left = (ClientSize.Width - cell * size) / 2;
-                int top = (ClientSize.Height - cell * size) / 2;
-
                 var position = mapBook.Current;
                 int displayLevel = DisplayLevel;
-                for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
+                var viewport = GetViewport(displayLevel);
+                int cell = viewport.Cell;
+                if (cell <= 0)
+                    return;
+                var visible = viewport.Tiles;
+
+                for (int y = visible.Top; y < visible.Bottom; y++)
+                for (int x = visible.Left; x < visible.Right; x++)
                 {
                     var tile = new Point(x, y);
-                    var bounds = new Rectangle(left + x * cell, top + y * cell, cell, cell);
+                    var bounds = new Rectangle(viewport.OriginOf(tile), new Size(cell, cell));
                     if (mapBook.IsVisited(displayLevel, tile))
                         e.Graphics.FillRectangle(Brushes.LightSteelBlue, bounds);
                     e.Graphics.DrawRectangle(Pens.Gainsboro, bounds);
                 }
 
-                for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
+                for (int y = visible.Top; y < visible.Bottom; y++)
+                for (int x = visible.Left; x < visible.Right; x++)
                 {
                     var tile = new Point(x, y);
-                    var bounds = new Rectangle(left + x * cell, top + y * cell, cell, cell);
+                    var bounds = new Rectangle(viewport.OriginOf(tile), new Size(cell, cell));
                     if (mapBook.IsVisited(displayLevel, tile))
                         DrawEdges(e.Graphics, displayLevel, tile, bounds.X, bounds.Y, cell);
+                    DrawWallMarkers(e.Graphics, displayLevel, tile, bounds);
                     if (Highlight == tile)
                         e.Graphics.DrawRectangle(Pens.DarkOrange, bounds);
                     var note = mapBook.NoteAt(displayLevel, tile);
@@ -492,7 +586,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 if (position == null || position.Level != displayLevel)
                     return;
 
-                var offset = new Point(left + position.Tile.X * cell, top + position.Tile.Y * cell);
+                var offset = viewport.OriginOf(position.Tile);
                 var triangle = new[] { new PointF(0, -0.36f), new PointF(-0.3f, 0.29f), new PointF(0.3f, 0.29f) };
                 var state = e.Graphics.Save();
                 e.Graphics.TranslateTransform(offset.X + cell / 2f, offset.Y + cell / 2f);
@@ -500,6 +594,42 @@ namespace WhereAreWe.EyeOfTheBeholder
                 e.Graphics.ScaleTransform(cell, cell);
                 e.Graphics.FillPolygon(Brushes.MidnightBlue, triangle);
                 e.Graphics.Restore(state);
+            }
+
+            private static Point WallMarkerPoint(Rectangle tile, DungeonFacing direction)
+            {
+                int inset = Math.Max(1, Math.Min(5, tile.Width / 8));
+                int x = tile.X + tile.Width / 2;
+                int y = tile.Y + tile.Height / 2;
+                switch (direction)
+                {
+                    case DungeonFacing.North: return new Point(x, tile.Top + inset);
+                    case DungeonFacing.East: return new Point(tile.Right - inset, y);
+                    case DungeonFacing.South: return new Point(x, tile.Bottom - inset);
+                    default: return new Point(tile.Left + inset, y);
+                }
+            }
+
+            private void DrawWallMarkers(Graphics graphics, int level, Point tile, Rectangle bounds)
+            {
+                int radius = Math.Max(1, Math.Min(4, bounds.Width / 6));
+                for (int direction = 0; direction < 4; direction++)
+                {
+                    var feature = mapBook.WallFeatureAt(level, tile, (DungeonFacing)direction);
+                    if (feature == DungeonWallFeature.None)
+                        continue;
+
+                    Point center = WallMarkerPoint(bounds, (DungeonFacing)direction);
+                    var symbol = new Rectangle(center.X - radius, center.Y - radius, radius * 2, radius * 2);
+                    if (feature == DungeonWallFeature.DoorButton)
+                        graphics.FillEllipse(Brushes.DarkGoldenrod, symbol);
+                    else
+                    {
+                        graphics.FillRectangle(Brushes.DarkCyan, symbol);
+                        int handle = feature == DungeonWallFeature.LeverOn ? symbol.Right : symbol.Left;
+                        graphics.DrawLine(Pens.White, center.X, symbol.Bottom, handle, symbol.Top);
+                    }
+                }
             }
 
             private void DrawEdges(Graphics graphics, int level, Point tile, int x, int y, int size)
