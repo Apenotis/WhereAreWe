@@ -19,6 +19,9 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal int DataSegmentFromSignature { get; private set; }
         internal int SaveNameOffset { get; private set; }
         internal int ItemNamesOffset { get; private set; }
+        internal bool DarkMoon { get; private set; }
+        internal string SaveSignature => DarkMoon ? "EOBDATA%d.SAV\0" : "EOBDATA.SAV\0";
+        internal int ItemNameCount => DarkMoon ? 123 : 95;
 
         // German retail 1.4.
         internal static readonly DosEobLayout German = new DosEobLayout
@@ -72,6 +75,52 @@ namespace WhereAreWe.EyeOfTheBeholder
             DataSegmentFromSignature = 0x212D0,
             SaveNameOffset = 0x2592,
             ItemNamesOffset = -0x2060,
+        };
+
+        // English Darkmoon 1.0 (START.EXE).
+        internal static readonly DosEobLayout DarkMoonEnglish = new DosEobLayout
+        {
+            DarkMoon = true,
+            Signature = German.Signature,
+            PositionOffset = 0x6DE4,
+            WallFeaturesOffset = 0x228A,
+            WallFlagsOffset = 0x22DA,
+            WallVmpOffset = 0x21EA,
+            SceneWallClipOffset = 0x0092,
+            SceneDoorClipOffset = 0x01D6,
+            VisibleTilesOffset = 0x945C,
+            MonsterOffset = 0x6E04,
+            MapOffset = 0xA376,
+            PartyOffset = 0xE61E,
+            ItemsOffset = 0x71E0,
+            MageNamesOffset = 0x28FC,
+            ClericNamesOffset = 0x2A91,
+            DataSegmentFromSignature = 0x2B160,
+            SaveNameOffset = 0x13CC,
+            ItemNamesOffset = -0x33C0,
+        };
+
+        // German Darkmoon 1.6 bundled with the GOG 1.1 offline installer.
+        internal static readonly DosEobLayout DarkMoonGerman = new DosEobLayout
+        {
+            DarkMoon = true,
+            Signature = German.Signature,
+            PositionOffset = 0x6F06,
+            WallFeaturesOffset = 0x2202,
+            WallFlagsOffset = 0x2252,
+            WallVmpOffset = 0x2162,
+            SceneWallClipOffset = 0x0092,
+            SceneDoorClipOffset = 0x01D6,
+            VisibleTilesOffset = 0x957E,
+            MonsterOffset = 0x6F26,
+            MapOffset = 0xA498,
+            PartyOffset = 0xE934,
+            ItemsOffset = 0x7302,
+            MageNamesOffset = 0x2892,
+            ClericNamesOffset = 0x2A2C,
+            DataSegmentFromSignature = 0x2B810,
+            SaveNameOffset = 0x13DE,
+            ItemNamesOffset = -0x3380,
         };
 
         private DosEobLayout() { }

@@ -32,8 +32,8 @@ Getestet mit **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**, jeweils m
 
 ### Eye of the Beholder II und III
 
-- **II – The Legend of Darkmoon** verwendet **ScummVM 2026.4.0 (Windows x64)**. Die englische DOS-Ausgabe wurde mit Live-Karte, Gruppenübersicht, Inventar, vorbereiteten Zaubern und Spielstandimport geprüft.
-- **III – Assault on Myth Drannor** verwendet **DOSBox 0.74-3**. Die englische DOS-Ausgabe bietet eine Live-Karte für die 14 Ebenen und den Positionsimport aus `SAVEGAME/ITEMS_*.BIN` mit `EYE.RES` im Spielordner. Die Karte zeichnet statische Wände. Gruppe, Inventar, Zauber und Begegnungen sind für Teil III ausgeblendet.
+- **II – The Legend of Darkmoon** unterstützt **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**. Geprüft wurden die englische DOS-Ausgabe 1.0 und die deutsche DOS-Ausgabe 1.6. Verfügbar sind Live-Karte, Gruppenübersicht, Inventar, Zauber, sichtbare Begegnungen und Spielstandimport.
+- **III – Assault on Myth Drannor** unterstützt die englische DOS-Ausgabe in **DOSBox 0.74-3**. Die Live-Karte für 14 Ebenen zeigt auch Türen, Hebel und Türknöpfe. Gruppenübersicht, Inventar, Zauber und sichtbare Begegnungen stehen zur Verfügung. Die Gruppenansicht zeigt Name, Stufen und Trefferpunkte. Begegnungen zeigen die aktuellen Trefferpunkte. Der Positionsimport liest `SAVEGAME/ITEMS_*.BIN` mit `EYE.RES` im Spielordner.
 - Jedes Spiel hat sein eigenes Kartenbuch. Die Oberfläche bleibt für alle Profile zwischen Deutsch und Englisch umschaltbar.
 
 Zum Kompilieren auf Windows die Projektmappe WhereAreWe.sln in Visual Studio mit .NET-Desktopentwicklung und dem .NET Framework 4.8 Developer Pack öffnen. Das Projekt WhereAreWe als Release für x64 erstellen.
@@ -68,8 +68,8 @@ Tested with **DOSBox 0.74-3** and **ScummVM 2026.4.0 (Windows x64)**, each with 
 
 ### Eye of the Beholder II and III
 
-- **II – The Legend of Darkmoon** uses **ScummVM 2026.4.0 (Windows x64)**. The English DOS edition was tested with live mapping, the party view, inventory, prepared spells, and save import.
-- **III – Assault on Myth Drannor** uses **DOSBox 0.74-3**. The English DOS edition supports live mapping across 14 levels and position import from `SAVEGAME/ITEMS_*.BIN` with `EYE.RES` in the game folder. The map draws static walls. The party, inventory, spell, and encounter views are hidden for this title.
+- **II – The Legend of Darkmoon** supports **DOSBox 0.74-3** and **ScummVM 2026.4.0 (Windows x64)**. The English DOS 1.0 and German DOS 1.6 editions were tested. Features include live mapping, party, inventory, spells, visible encounters, and save import.
+- **III – Assault on Myth Drannor** supports the English DOS edition in **DOSBox 0.74-3**. The 14-level live map shows doors, levers, and door buttons. Party, inventory, spell, and visible encounter views are available. The party view shows names, levels, and hit points. Encounters show current hit points. Position import reads `SAVEGAME/ITEMS_*.BIN` with `EYE.RES` in the game folder.
 - Each title has its own map book. The interface can be switched between English and German in all three profiles.
 
 See [ThirdEye’s EOB III save format notes](https://github.com/psi29a/thirdeye/blob/main/docs/eob3_savegame_format.md) for the DOS save format.

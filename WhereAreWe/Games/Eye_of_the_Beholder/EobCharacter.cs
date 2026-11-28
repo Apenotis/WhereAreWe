@@ -23,14 +23,27 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal string Name { get; }
         internal short HitPoints { get; }
         internal short MaxHitPoints { get; }
-        internal int ArmorClass { get; }
+        internal int? ArmorClass { get; }
         internal int ClassIndex { get; }
         internal string Levels { get; }
         internal short[] Inventory { get; } = new short[27];
         internal byte[] MageSpells { get; } = new byte[80];
         internal byte[] ClericSpells { get; } = new byte[80];
+        internal EobPreparedSpell[] AesopSpells { get; }
         private readonly byte flags;
         private readonly uint effects;
+
+        internal EobCharacter(int slot, string name, short hitPoints, short maxHitPoints, string levels,
+            EobPreparedSpell[] spells)
+        {
+            Slot = slot;
+            Name = name;
+            HitPoints = hitPoints;
+            MaxHitPoints = maxHitPoints;
+            Levels = levels;
+            ClassIndex = ClassTracks.Length;
+            AesopSpells = spells;
+        }
 
         private EobCharacter(byte[] data, int offset, int slot)
         {
@@ -78,6 +91,8 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal string Condition(bool german)
         {
+            if (!ArmorClass.HasValue)
+                return "—";
             if (HitPoints <= -10) return german ? "Tot" : "Dead";
             if (HitPoints <= 0) return german ? "Bewusstlos" : "Unconscious";
             var conditions = new List<string>();

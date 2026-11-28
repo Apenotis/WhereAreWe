@@ -48,7 +48,6 @@ namespace WhereAreWe.EyeOfTheBeholder
             var prepared = new TabPage(german ? "Vorbereitete Zauber" : "Prepared spells");
             prepared.Controls.Add(spells);
             tabs.TabPages.Add(prepared);
-
             Controls.Add(tabs);
             Controls.Add(characters);
             Controls.Add(status);
@@ -71,7 +70,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 {
                     next[member.Slot] = new[] { member.Name, member.ClassName(german), member.Levels,
                         string.Format("{0}/{1}", member.HitPoints, member.MaxHitPoints),
-                        member.ArmorClass.ToString(), member.Condition(german) };
+                        member.ArmorClass?.ToString() ?? "—", member.Condition(german) };
                 }
             }
 

@@ -60,7 +60,11 @@ namespace WhereAreWe.EyeOfTheBeholder
             {
                 using (var module = process.MainModule)
                 {
-                    if (!IsSupportedExecutable(module.FileName))
+                    string fileName;
+                    try { fileName = module?.FileName; }
+                    // .NET Framework can expose a partially initialized ProcessModule during launch.
+                    catch (NullReferenceException) { return null; }
+                    if (string.IsNullOrEmpty(fileName) || !IsSupportedExecutable(fileName))
                         return null;
 
                     var handle = OpenProcess(QueryAndRead, false, process.Id);

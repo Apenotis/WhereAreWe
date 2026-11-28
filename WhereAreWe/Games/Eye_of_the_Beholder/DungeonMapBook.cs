@@ -10,6 +10,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         private DungeonExploration exploration;
         private readonly int levelCount;
         private readonly string title;
+        private const int NeutralLeverMarkerBase = 65536;
         private readonly Dictionary<int, DungeonGeometry> levels = new Dictionary<int, DungeonGeometry>();
 
         private readonly Dictionary<int, Dictionary<int, DungeonWallFeature>> wallMarkers =
@@ -116,7 +117,11 @@ namespace WhereAreWe.EyeOfTheBeholder
                 var markers = new Dictionary<int, DungeonWallFeature>();
                 foreach (string value in (entry.Value.EobWallMarkers ?? "").Split(','))
                 {
-                    if (int.TryParse(value, out int packed) && packed > 0 && packed < 32 * 32 * 16 && (packed & 3) != 0)
+                    if (!int.TryParse(value, out int packed))
+                        continue;
+                    if (packed >= NeutralLeverMarkerBase && packed < NeutralLeverMarkerBase + 32 * 32 * 4)
+                        markers[packed - NeutralLeverMarkerBase] = DungeonWallFeature.Lever;
+                    else if (packed > 0 && packed < 32 * 32 * 16 && (packed & 3) != 0)
                         markers[packed / 4] = (DungeonWallFeature)(packed & 3);
                 }
                 if (markers.Count > 0)
@@ -144,6 +149,8 @@ namespace WhereAreWe.EyeOfTheBeholder
             var line = sheet.Grid[tile.X, tile.Y].LineInfo(Directions[(int)direction]);
             if (line.Width > 0 && line.Color.ToArgb() == Color.SaddleBrown.ToArgb())
                 return DungeonEdge.Door;
+            if (line.Width > 0 && line.Color.ToArgb() == Color.Peru.ToArgb())
+                return DungeonEdge.DoorOpen;
             return line.Width > 0 && line.Color.ToArgb() == Color.DimGray.ToArgb() ? DungeonEdge.Wall : DungeonEdge.Open;
         }
 
@@ -171,6 +178,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             int size = DungeonPosition.GridSize;
             var wall = new MapLineInfo(Color.DimGray, DashStyle.Solid, 2);
             var door = new MapLineInfo(Color.SaddleBrown, DashStyle.Dash, 2);
+            var openDoor = new MapLineInfo(Color.Peru, DashStyle.Dash, 2);
             var open = new MapLineInfo(Color.Transparent, DashStyle.Solid, 0);
             for (int level = 1; level <= levelCount; level++)
             {
@@ -182,7 +190,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                 sheet.GridStreamChanged = true;
                 if (wallMarkers.TryGetValue(level, out var markers))
                     sheet.EobWallMarkers = string.Join(",", System.Linq.Enumerable.Select(markers,
-                        marker => marker.Key * 4 + (int)marker.Value));
+                        marker => marker.Value == DungeonWallFeature.Lever ? NeutralLeverMarkerBase + marker.Key
+                            : marker.Key * 4 + (int)marker.Value));
                 bool hasVisitedTiles = false;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -200,7 +209,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                     for (int i = 0; i < Directions.Length; i++)
                     {
                         var edge = geometry.EdgeAt(tile, (DungeonFacing)i);
-                        square.Line(Directions[i], edge == DungeonEdge.Wall ? wall : edge == DungeonEdge.Door ? door : open);
+                        square.Line(Directions[i], edge == DungeonEdge.Wall ? wall : edge == DungeonEdge.Door ? door
+                            : edge == DungeonEdge.DoorOpen ? openDoor : open);
                     }
                 }
                 if (hasVisitedTiles || sheet.GetAllNotes().Length > 0)

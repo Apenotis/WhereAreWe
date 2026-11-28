@@ -74,8 +74,7 @@ namespace WhereAreWe
             emulators.Enabled = Game != GameNames.None;
             if (emulators.Enabled)
             {
-                if (Game != GameNames.EyeOfTheBeholder2)
-                    emulators.Items.Add("DOSBox");
+                emulators.Items.Add("DOSBox");
                 if (scummVmAvailable && (Game == GameNames.MightAndMagic45 || Game == GameNames.EyeOfTheBeholder1 || Game == GameNames.EyeOfTheBeholder2))
                     emulators.Items.Add("ScummVM");
                 if (emulators.Items.Count == 1)
@@ -95,6 +94,9 @@ namespace WhereAreWe
                 : Game == GameNames.EyeOfTheBeholder3 ? TextFor(
                     "Lade eine Partie in DOSBox 0.74-3 für die Live-Karte oder öffne einen DOS-Spielstand (ITEMS_*.BIN).",
                     "Load a game in DOSBox 0.74-3 for live mapping, or open a DOS save (ITEMS_*.BIN).")
+                : Game == GameNames.EyeOfTheBeholder2 && Emulator == "DOSBox" ? TextFor(
+                    "Lade eine Partie der deutschen DOS-Ausgabe 1.6 oder der englischen Ausgabe 1.0 in DOSBox 0.74-3.",
+                    "Load a game in German DOS 1.6 or English DOS 1.0 using DOSBox 0.74-3.")
                 : Games.IsEyeOfTheBeholder(Game) ? TextFor(
                     "Lade eine Partie in ScummVM 2026.4.0 (Windows x64). Die Live-Karte öffnet sich beim Profilwechsel.",
                     "Load a game in ScummVM 2026.4.0 (Windows x64). The live map opens when you select this profile.")

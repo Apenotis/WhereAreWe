@@ -67,16 +67,10 @@ namespace WhereAreWe.EyeOfTheBeholder
             toolbar.Controls.Add(search);
             var party = new Button { Text = Local("Gruppe…", "Party…"), AutoSize = true };
             party.Click += (sender, args) => ShowParty();
-            if (!IsAesop)
-                toolbar.Controls.Add(party);
-            else
-                party.Dispose();
+            toolbar.Controls.Add(party);
             var encountersButton = new Button { Text = Local("Begegnungen…", "Encounters…"), AutoSize = true };
             encountersButton.Click += (sender, args) => ShowEncounters();
-            if (!IsAesop)
-                toolbar.Controls.Add(encountersButton);
-            else
-                encountersButton.Dispose();
+            toolbar.Controls.Add(encountersButton);
             liveTimer.Tick += (sender, args) => PollLive();
             status.Margin = new Padding(5, 8, 3, 3);
             status.Text = IsAesop ? Local("Warte auf DOSBox oder einen Spielstand…", "Waiting for DOSBox or a save…")
@@ -179,7 +173,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                 foreach (var process in processes)
                 {
                     IEobLiveSession candidate = IsAesop ? (IEobLiveSession)DosBoxEobSession.TryConnectAesop(process)
-                        : dosBox ? (IEobLiveSession)DosBoxEobSession.TryConnect(process)
+                        : dosBox ? (IEobLiveSession)(game == GameNames.EyeOfTheBeholder2
+                            ? DosBoxEobSession.TryConnectDarkMoon(process) : DosBoxEobSession.TryConnect(process))
                         : game == GameNames.EyeOfTheBeholder2 ? ScummVmLivePosition.TryConnectDarkMoon(process)
                         : ScummVmLivePosition.TryConnect(process);
                     if (candidate == null)
@@ -277,7 +272,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal void ShowEncounters()
         {
             if (encounterForm == null || encounterForm.IsDisposed)
-                encounterForm = new EobEncounterForm(german, GameTitle);
+                encounterForm = new EobEncounterForm(german, GameTitle, IsAesop);
             if (!encounterForm.Visible)
                 encounterForm.Show(WindowOwner);
             encounterForm.Activate();
@@ -556,6 +551,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                         if (Math.Abs(e.X - center.X) <= radius && Math.Abs(e.Y - center.Y) <= radius)
                         {
                             text = feature == DungeonWallFeature.DoorButton ? (german ? "Türknopf" : "Door button")
+                                : feature == DungeonWallFeature.Lever ? (german ? "Hebel" : "Lever")
                                 : feature == DungeonWallFeature.LeverOn ? (german ? "Hebel · Stellung 1" : "Lever · position 1")
                                 : (german ? "Hebel · Stellung 2" : "Lever · position 2");
                             break;
@@ -649,7 +645,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                     else
                     {
                         graphics.FillRectangle(Brushes.DarkCyan, symbol);
-                        int handle = feature == DungeonWallFeature.LeverOn ? symbol.Right : symbol.Left;
+                        int handle = feature == DungeonWallFeature.Lever ? center.X
+                            : feature == DungeonWallFeature.LeverOn ? symbol.Right : symbol.Left;
                         graphics.DrawLine(Pens.White, center.X, symbol.Bottom, handle, symbol.Top);
                     }
                 }
@@ -668,7 +665,8 @@ namespace WhereAreWe.EyeOfTheBeholder
             private static void DrawEdge(Graphics graphics, DungeonEdge edge, int x1, int y1, int x2, int y2)
             {
                 if (edge != DungeonEdge.Open)
-                    graphics.DrawLine(edge == DungeonEdge.Door ? Pens.SaddleBrown : Pens.DimGray, x1, y1, x2, y2);
+                    graphics.DrawLine(edge == DungeonEdge.Door ? Pens.SaddleBrown :
+                        edge == DungeonEdge.DoorOpen ? Pens.Peru : Pens.DimGray, x1, y1, x2, y2);
             }
 
         }

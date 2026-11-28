@@ -3,18 +3,14 @@ using System.Collections.Generic;
 
 namespace WhereAreWe.EyeOfTheBeholder
 {
-    /// <summary>Decodes live data from a recognized EOB1 DOS edition.</summary>
+    /// <summary>Decodes live data from recognized EOB I and EOB II DOS editions.</summary>
     internal sealed class DosEobSnapshot
     {
-        private const int DosMonsterSize = 28;
-        private const int MapRecordSize = 9;
         private const int ItemSize = 14;
-        private const int ItemCount = 500;
         internal const int ItemNameSize = 35;
-        internal const int ItemNameCount = 95;
-        private const int DosCharacterSize = 243;
         private const int NativeMapRecordSize = DungeonGeometry.BlockDataSize / 1024;
-        private const int WallTableSize = 70;
+        private int MapRecordSize => layout.DarkMoon ? 10 : 9;
+        private int WallTableSize => layout.WallFlagsOffset - layout.WallFeaturesOffset;
 
         internal const int DataSegmentSize = 0x10000;
 
@@ -33,10 +29,11 @@ namespace WhereAreWe.EyeOfTheBeholder
         internal static bool TryRead(byte[] data, DosEobLayout layout, out DosEobSnapshot snapshot)
         {
             snapshot = null;
+            int blockOffset = layout.PositionOffset + (layout.DarkMoon ? 4 : 2);
             if (data == null || data.Length != DataSegmentSize
                 || !DungeonPosition.TryDecode(BitConverter.ToUInt16(data, layout.PositionOffset),
-                    BitConverter.ToUInt16(data, layout.PositionOffset + 2),
-                    BitConverter.ToUInt16(data, layout.PositionOffset + 4), out var position))
+                    BitConverter.ToUInt16(data, blockOffset), BitConverter.ToUInt16(data, blockOffset + 2), out var position,
+                    layout.DarkMoon ? ScummVmLivePosition.DarkMoonLevelCount : DungeonPosition.LevelCount))
                 return false;
 
             snapshot = new DosEobSnapshot(data, position, layout);
@@ -66,9 +63,17 @@ namespace WhereAreWe.EyeOfTheBeholder
             var records = new byte[EobCharacter.NativeSize * EobCharacter.Count];
             for (int slot = 0; slot < EobCharacter.Count; slot++)
             {
-                int source = layout.PartyOffset + DosCharacterSize * slot;
+                int source = layout.PartyOffset + (layout.DarkMoon ? 345 : 243) * slot;
                 int destination = EobCharacter.NativeSize * slot;
                 Buffer.BlockCopy(data, source, records, destination, 13);
+                if (layout.DarkMoon)
+                {
+                    Buffer.BlockCopy(data, source + 27, records, destination + 38, 14);
+                    Buffer.BlockCopy(data, source + 57, records, destination + 88, 160);
+                    Buffer.BlockCopy(data, source + 221, records, destination + 252, 54);
+                    Buffer.BlockCopy(data, source + 329, records, destination + 364, 4);
+                    continue;
+                }
                 CopyHitPoints(source + 27, records, destination + 38);
                 CopyHitPoints(source + 28, records, destination + 40);
                 Buffer.BlockCopy(data, source + 29, records, destination + 42, 10);
@@ -90,7 +95,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             Buffer.BlockCopy(data, layout.VisibleTilesOffset, tiles, 0, tiles.Length);
             for (int index = 0; index < EobEncounter.MonsterCount; index++)
             {
-                int source = layout.MonsterOffset + index * DosMonsterSize;
+                int source = layout.MonsterOffset + index * (layout.DarkMoon ? 30 : 28);
                 int destination = index * EobEncounter.MonsterSize;
                 Buffer.BlockCopy(data, source + 2, monsters, destination + 2, 2);
                 Buffer.BlockCopy(data, source + 12, monsters, destination + 14, 4);
@@ -147,7 +152,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             {
                 int id = character.Inventory[slot];
                 var queued = slot == 16 ? new HashSet<int>() : null;
-                while (id > 0 && id < ItemCount && (queued == null || queued.Add(id)))
+                while (id > 0 && id < (layout.DarkMoon ? 600 : 500) && (queued == null || queued.Add(id)))
                 {
                     int record = layout.ItemsOffset + id * ItemSize;
                     string name = (data[record + 2] & 0x40) != 0 ? ReadItemName(itemNames, data[record + 1]) : "";
@@ -161,13 +166,13 @@ namespace WhereAreWe.EyeOfTheBeholder
                 }
             }
 
-            ReadSpells(character.MageSpells, layout.MageNamesOffset, 25, false, details.Spells);
-            ReadSpells(character.ClericSpells, layout.ClericNamesOffset, 25, true, details.Spells);
+            ReadSpells(character.MageSpells, layout.MageNamesOffset, layout.DarkMoon ? 32 : 25, false, details.Spells);
+            ReadSpells(character.ClericSpells, layout.ClericNamesOffset, layout.DarkMoon ? 30 : 25, true, details.Spells);
             return details;
         }
 
-        private static string ReadItemName(byte[] itemNames, int index) =>
-            itemNames != null && index < ItemNameCount
+        private string ReadItemName(byte[] itemNames, int index) =>
+            itemNames != null && index < layout.ItemNameCount
                 ? EobCharacter.DecodeText(itemNames, index * ItemNameSize, ItemNameSize) : "";
 
         private void ReadSpells(byte[] prepared, int offset, int count, bool cleric, List<EobPreparedSpell> spells)

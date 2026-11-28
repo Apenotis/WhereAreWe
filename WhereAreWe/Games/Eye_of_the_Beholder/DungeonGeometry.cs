@@ -3,8 +3,8 @@ using System.Drawing;
 
 namespace WhereAreWe.EyeOfTheBeholder
 {
-    internal enum DungeonEdge { Open, Wall, Door }
-    internal enum DungeonWallFeature { None, DoorButton, LeverOn, LeverOff }
+    internal enum DungeonEdge { Open, Wall, Door, DoorOpen }
+    internal enum DungeonWallFeature { None, DoorButton, LeverOn, LeverOff, Lever }
 
     internal sealed class DungeonGeometry
     {
@@ -17,12 +17,14 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly byte[] blocks;
         private readonly byte[] wallFlags;
         private readonly byte[] specialWallTypes;
+        private readonly bool distinguishOpenDoors;
 
-        internal DungeonGeometry(byte[] blocks, byte[] wallFlags, byte[] specialWallTypes = null)
+        internal DungeonGeometry(byte[] blocks, byte[] wallFlags, byte[] specialWallTypes = null, bool distinguishOpenDoors = false)
         {
             this.blocks = blocks;
             this.wallFlags = wallFlags;
             this.specialWallTypes = specialWallTypes;
+            this.distinguishOpenDoors = distinguishOpenDoors;
         }
 
         internal bool WasVisited(int block) => (blocks[block * BlockRecordSize + VisitFlagsOffset] & 2) != 0;
@@ -61,15 +63,17 @@ namespace WhereAreWe.EyeOfTheBeholder
                 case 1: return DungeonWallFeature.DoorButton;
                 case 3: return DungeonWallFeature.LeverOn;
                 case 4: return DungeonWallFeature.LeverOff;
+                case 5: return DungeonWallFeature.Lever;
                 default: return DungeonWallFeature.None;
             }
         }
 
         internal DungeonEdge EdgeAt(Point tile, DungeonFacing direction)
         {
-            var flags = wallFlags[WallId(tile, direction)];
+            byte id = WallId(tile, direction);
+            var flags = wallFlags[id];
             if ((flags & 8) != 0)
-                return DungeonEdge.Door;
+                return distinguishOpenDoors && (flags & 1) != 0 ? DungeonEdge.DoorOpen : DungeonEdge.Door;
             return (flags & 1) != 0 ? DungeonEdge.Open : DungeonEdge.Wall;
         }
 

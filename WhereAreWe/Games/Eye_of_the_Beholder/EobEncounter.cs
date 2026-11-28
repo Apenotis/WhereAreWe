@@ -13,15 +13,17 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal int Distance { get; }
         internal int Lateral { get; }
-        internal short HitPoints { get; }
-        internal short MaxHitPoints { get; }
+        internal short? HitPoints { get; }
+        internal short? MaxHitPoints { get; }
+        internal string Name { get; }
 
-        private EobEncounter(int distance, int lateral, short hitPoints, short maxHitPoints)
+        internal EobEncounter(int distance, int lateral, short? hitPoints, short? maxHitPoints, string name = null)
         {
             Distance = distance;
             Lateral = lateral;
             HitPoints = hitPoints;
             MaxHitPoints = maxHitPoints;
+            Name = name;
         }
 
         internal static EobEncounter[] ReadScene(DungeonPosition position, DungeonGeometry geometry,

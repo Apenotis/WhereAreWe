@@ -13,7 +13,10 @@ namespace WhereAreWe.EyeOfTheBeholder
             @"\bProgram:\s+EOB\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex AesopCaption = new Regex(
             @"\bProgram:\s+AESOP\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex DarkMoonCaption = new Regex(
+            @"\bProgram:\s+START\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly DosEobLayout[] Layouts = { DosEobLayout.German, DosEobLayout.English };
+        private static readonly DosEobLayout[] DarkMoonLayouts = { DosEobLayout.DarkMoonEnglish, DosEobLayout.DarkMoonGerman };
         private const int MaxGuestRegionSize = 64 * 1024 * 1024;
         private const uint QueryAndRead = 0x0410;
 
@@ -23,6 +26,7 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly DosEobLayout layout;
         private readonly byte[] aesopGuest;
         private int aesopMap;
+        private int aesopObjects;
         private DosEobSnapshot latest;
 
         private DosBoxEobSession(SafeProcessHandle process, IntPtr window, long dataSegment, DosEobLayout layout)
@@ -39,7 +43,9 @@ namespace WhereAreWe.EyeOfTheBeholder
 
         internal static DosBoxEobSession TryConnectAesop(Process candidate) => TryConnectGame(candidate, true);
 
-        private static DosBoxEobSession TryConnectGame(Process candidate, bool aesop)
+        internal static DosBoxEobSession TryConnectDarkMoon(Process candidate) => TryConnectGame(candidate, false, true);
+
+        private static DosBoxEobSession TryConnectGame(Process candidate, bool aesop, bool darkMoon = false)
         {
             if (!Environment.Is64BitProcess)
                 return null;
@@ -47,7 +53,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             try { window = candidate.MainWindowHandle; }
             catch (InvalidOperationException) { return null; }
             catch (System.ComponentModel.Win32Exception) { return null; }
-            if (!HasGameCaption(window, aesop))
+            if (!HasGameCaption(window, aesop, darkMoon))
                 return null;
 
             var handle = OpenProcess(QueryAndRead, false, candidate.Id);
@@ -56,7 +62,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 if (handle.IsInvalid)
                     return null;
 
-                long segment = FindDataSegment(handle, aesop, out var layout);
+                long segment = FindDataSegment(handle, aesop, darkMoon, out var layout);
                 if (segment == 0)
                     return null;
 
@@ -67,14 +73,14 @@ namespace WhereAreWe.EyeOfTheBeholder
             finally { handle?.Dispose(); }
         }
 
-        private static bool HasGameCaption(IntPtr window, bool aesop = false)
+        private static bool HasGameCaption(IntPtr window, bool aesop, bool darkMoon = false)
         {
             var title = new StringBuilder(256);
             return window != IntPtr.Zero && GetWindowText(window, title, title.Capacity) > 0
-                && (aesop ? AesopCaption : EobCaption).IsMatch(title.ToString());
+                && (aesop ? AesopCaption : darkMoon ? DarkMoonCaption : EobCaption).IsMatch(title.ToString());
         }
 
-        private static long FindDataSegment(SafeProcessHandle process, bool aesop, out DosEobLayout foundLayout)
+        private static long FindDataSegment(SafeProcessHandle process, bool aesop, bool darkMoon, out DosEobLayout foundLayout)
         {
             foundLayout = null;
             long cursor = 0;
@@ -106,13 +112,13 @@ namespace WhereAreWe.EyeOfTheBeholder
                     found = start;
                     continue;
                 }
-                foreach (var layout in Layouts)
+                foreach (var layout in darkMoon ? DarkMoonLayouts : Layouts)
                 {
                     for (int offset = 0; (offset = Extended.EmulatorSupport.FindBytes(bytes, bytes.Length, layout.Signature, offset)) >= 0; offset++)
                     {
                         long segment = start + offset + layout.DataSegmentFromSignature;
-                        var name = new byte[12];
-                        if (!Read(process, segment + layout.SaveNameOffset, name) || Encoding.ASCII.GetString(name) != "EOBDATA.SAV\0")
+                        var name = new byte[layout.SaveSignature.Length];
+                        if (!Read(process, segment + layout.SaveNameOffset, name) || Encoding.ASCII.GetString(name) != layout.SaveSignature)
                             continue;
                         var snapshot = new byte[DosEobSnapshot.DataSegmentSize];
                         if (!Read(process, segment, snapshot) || !DosEobSnapshot.TryRead(snapshot, layout, out var decoded)
@@ -134,10 +140,11 @@ namespace WhereAreWe.EyeOfTheBeholder
             position = null;
             if (aesopGuest != null)
                 return HasGameCaption(window, true) && Read(process, dataSegment, aesopGuest)
-                    && AesopLiveMap.IsGameImage(aesopGuest) && AesopLiveMap.TryRead(aesopGuest, out position, out aesopMap);
+                    && AesopLiveMap.TryFindObjectTable(aesopGuest, out aesopObjects)
+                    && AesopLiveMap.TryRead(aesopGuest, out position, out aesopMap);
             var bytes = new byte[DosEobSnapshot.DataSegmentSize];
             latest = null;
-            if (!HasGameCaption(window) || !Read(process, dataSegment, bytes)
+            if (!HasGameCaption(window, false, layout.DarkMoon) || !Read(process, dataSegment, bytes)
                 || !DosEobSnapshot.TryRead(bytes, layout, out latest))
                 return false;
 
@@ -150,22 +157,26 @@ namespace WhereAreWe.EyeOfTheBeholder
             geometry = null;
             if (!TryRead(out position))
                 return false;
-            geometry = aesopGuest == null ? latest.ReadGeometry() : AesopSaveMap.DecodeWalls(aesopGuest, aesopMap);
+            geometry = aesopGuest == null ? latest.ReadGeometry()
+                : AesopSaveMap.DecodeWalls(aesopGuest, aesopMap, aesopObjects, position.Level);
             return true;
         }
 
-        public EobCharacter[] ReadParty() => latest?.ReadParty();
+        public EobCharacter[] ReadParty() => aesopGuest == null ? latest?.ReadParty() : AesopParty.Read(aesopGuest);
 
         public EobPartyDetails ReadPartyDetails(EobCharacter character)
         {
-            if (character == null || latest == null || !HasGameCaption(window))
+            if (aesopGuest != null)
+                return AesopParty.ReadInventory(aesopGuest, aesopObjects, character);
+            if (character == null || latest == null || !HasGameCaption(window, false, layout.DarkMoon))
                 return null;
 
-            var names = new byte[DosEobSnapshot.ItemNameCount * DosEobSnapshot.ItemNameSize];
+            var names = new byte[layout.ItemNameCount * DosEobSnapshot.ItemNameSize];
             return latest.ReadPartyDetails(character, Read(process, dataSegment + layout.ItemNamesOffset, names) ? names : null);
         }
         public EobEncounter[] ReadEncounters(DungeonPosition position, DungeonGeometry geometry) =>
-            latest != null && geometry != null ? latest.ReadEncounters(geometry) : Array.Empty<EobEncounter>();
+            aesopGuest != null ? AesopEncounters.Read(aesopGuest, aesopObjects, aesopMap, position)
+                : latest != null && geometry != null ? latest.ReadEncounters(geometry) : Array.Empty<EobEncounter>();
 
         public void Dispose() => process.Dispose();
 

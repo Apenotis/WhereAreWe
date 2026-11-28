@@ -4612,8 +4612,7 @@ namespace WhereAreWe
                 panelMain.Controls.Add(eobMap);
                 eobMap.Show();
             }
-            eobMap.SetEmulator(Properties.Settings.Default.Game == GameNames.EyeOfTheBeholder1
-                && Properties.Settings.Default.EobEmulator == "DOSBox");
+            eobMap.SetEmulator(ProfileEmulator(Properties.Settings.Default.Game) == "DOSBox");
             eobMap.BringToFront();
         }
 
@@ -5002,14 +5001,24 @@ namespace WhereAreWe
         private GameNames ChooseGameProfile(GameNames currentGame, out string emulator)
         {
             bool german = ProfileText("de", "en") == "de";
-            var settings = Properties.Settings.Default;
-            string currentEmulator = currentGame == GameNames.EyeOfTheBeholder1 ? settings.EobEmulator
-                : currentGame == GameNames.MightAndMagic45 ? settings.XeenEmulator : "DOSBox";
+            string currentEmulator = ProfileEmulator(currentGame);
             using (var dialog = new GameProfileForm(german, Environment.Is64BitProcess, currentGame, currentEmulator))
             {
                 bool accepted = dialog.ShowDialog(this) == DialogResult.OK;
                 emulator = accepted ? dialog.Emulator : null;
                 return accepted ? dialog.Game : GameNames.None;
+            }
+        }
+
+        private static string ProfileEmulator(GameNames game)
+        {
+            var settings = Properties.Settings.Default;
+            switch (game)
+            {
+                case GameNames.EyeOfTheBeholder1: return settings.EobEmulator;
+                case GameNames.EyeOfTheBeholder2: return settings.Eob2Emulator;
+                case GameNames.MightAndMagic45: return settings.XeenEmulator;
+                default: return "DOSBox";
             }
         }
 
@@ -5022,6 +5031,8 @@ namespace WhereAreWe
                 settings.XeenEmulator = emulator;
             else if (game == GameNames.EyeOfTheBeholder1)
                 settings.EobEmulator = emulator;
+            else if (game == GameNames.EyeOfTheBeholder2)
+                settings.Eob2Emulator = emulator;
             settings.Game = game;
             settings.WizardRun = true;
         }
@@ -5095,8 +5106,7 @@ namespace WhereAreWe
                 return;
 
             bool gameChanged = game != settings.Game;
-            bool emulatorChanged = game == GameNames.MightAndMagic45 ? settings.XeenEmulator != emulator
-                : game == GameNames.EyeOfTheBeholder1 && settings.EobEmulator != emulator;
+            bool emulatorChanged = ProfileEmulator(game) != emulator;
             if (!gameChanged && !emulatorChanged)
                 return;
 
@@ -7716,11 +7726,10 @@ namespace WhereAreWe
             bool hasProfile = Properties.Settings.Default.Game != GameNames.None;
             eobMapMenu.Available = eob;
             menuMaps.Available = !eob;
-            bool hasPartyViews = hasProfile && Properties.Settings.Default.Game != GameNames.EyeOfTheBeholder3;
-            miGameViewParty.Available = hasPartyViews && (eob || m_hacker != null);
-            miGameShowItems.Available = hasPartyViews;
-            miGameShowSpells.Available = hasPartyViews;
-            miGameShowEncounters.Available = hasPartyViews;
+            miGameViewParty.Available = hasProfile && (eob || m_hacker != null);
+            miGameShowItems.Available = hasProfile;
+            miGameShowSpells.Available = hasProfile;
+            miGameShowEncounters.Available = hasProfile;
 
             foreach (var item in new ToolStripItem[]
             {
