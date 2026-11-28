@@ -1,0 +1,50 @@
+using System;
+using System.Drawing;
+
+namespace WhereAreWe.EyeOfTheBeholder
+{
+    internal enum DungeonEdge { Open, Wall, Door }
+
+    internal sealed class DungeonGeometry
+    {
+        private const int BlockRecordSize = 12;
+        private const int VisitFlagsOffset = 8;
+        private const int BlocksPerLevel = DungeonPosition.GridSize * DungeonPosition.GridSize;
+
+        internal const int BlockDataSize = BlocksPerLevel * BlockRecordSize;
+        internal const int WallFlagCount = 256;
+        private readonly byte[] blocks;
+        private readonly byte[] wallFlags;
+
+        internal DungeonGeometry(byte[] blocks, byte[] wallFlags)
+        {
+            this.blocks = blocks;
+            this.wallFlags = wallFlags;
+        }
+
+        internal bool WasVisited(int block) => (blocks[block * BlockRecordSize + VisitFlagsOffset] & 2) != 0;
+
+        internal DungeonEdge EdgeAt(Point tile, DungeonFacing direction)
+        {
+            int block = tile.Y * DungeonPosition.GridSize + tile.X;
+            // Kyra uses the opposite face of the destination block for movement and rendering.
+            int delta;
+            switch (direction)
+            {
+                case DungeonFacing.North: delta = -DungeonPosition.GridSize; break;
+                case DungeonFacing.East: delta = 1; break;
+                case DungeonFacing.South: delta = DungeonPosition.GridSize; break;
+                default: delta = -1; break;
+            }
+
+            int neighbor = (block + delta + BlocksPerLevel) % BlocksPerLevel;
+            int opposite = (int)direction ^ 2;
+            byte id = blocks[neighbor * BlockRecordSize + opposite];
+            var flags = wallFlags[id];
+            if ((flags & 8) != 0)
+                return DungeonEdge.Door;
+
+            return (flags & 1) != 0 ? DungeonEdge.Open : DungeonEdge.Wall;
+        }
+    }
+}

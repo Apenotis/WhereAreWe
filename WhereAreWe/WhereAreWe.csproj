@@ -392,6 +392,7 @@
     </Compile>
     <Compile Include="Games.cs" />
     <Compile Include="Extensions\*.cs" />
+    <Compile Include="Games\Eye_of_the_Beholder\*.cs" />
     <Compile Include="Forms\Common\GameProfileForm.cs" />
     <Compile Include="GameGlobals.cs" />
     <Compile Include="Games\Might_and_Magic\MMMaps.cs" />

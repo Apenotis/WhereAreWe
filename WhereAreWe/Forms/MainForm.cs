@@ -94,6 +94,7 @@ namespace WhereAreWe
         private int m_iForceDBSizeGraceCounter = 0;
         private ManualResetEvent m_evtShutdown = new ManualResetEvent(false);
         private MapBook m_mapBook;
+        private EyeOfTheBeholder.DungeonMapForm eobMap;
         private MapCartography m_lastCartography = null;
         private MapLabel m_labelAtCursor = null;
         private MapLabel m_labelBeforeMove = null;
@@ -277,6 +278,16 @@ namespace WhereAreWe
                         SaveProfileSettings();
                 });
             menuGame.DropDownItems.Insert(1, shortcutItem);
+            menuGame.DropDownItems.Insert(2, new ToolStripMenuItem(
+                ProfileText("Eye of the Beholder I – Kartenprobe…", "Eye of the Beholder I – Map preview…"), null, (sender, args) =>
+                {
+                    if (eobMap == null || eobMap.IsDisposed)
+                        eobMap = new EyeOfTheBeholder.DungeonMapForm(
+                            System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de");
+                    if (!eobMap.Visible)
+                        eobMap.Show(this);
+                    eobMap.Activate();
+                }));
             menuGame.DropDownOpening += (sender, args) =>
                 shortcutItem.Visible = !Properties.Settings.Default.UsesScummVm &&
                     Properties.Settings.Default.Game != GameNames.None;
