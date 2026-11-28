@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="WhereAreWe.Properties" GeneratedClassName="Settings">
   <Profiles />
   <Settings>
@@ -229,7 +229,7 @@
       <Value Profile="(Default)">True</Value>
     </Setting>
     <Setting Name="AutoSaveFile" Type="System.String" Scope="User">
-      <Value Profile="(Default)">%TEMP%\WhereAreWe-autosave.waw</Value>
+      <Value Profile="(Default)">%TEMP%\WhereAreWe-Fork-autosave.waw</Value>
     </Setting>
     <Setting Name="UseInGameCartography" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
@@ -295,7 +295,7 @@
       <Value Profile="(Default)">dosbox_debug</Value>
     </Setting>
     <Setting Name="QuickScanDOSBox" Type="System.Boolean" Scope="User">
-      <Value Profile="(Default)">True</Value>
+      <Value Profile="(Default)">False</Value>
     </Setting>
     <Setting Name="HideInvalidQuestGoals" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>

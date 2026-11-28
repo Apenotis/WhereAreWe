@@ -58,6 +58,7 @@ namespace WhereAreWe
         private bool m_bShuttingDown = false;
         private bool m_bSkipNextCenter = false;
         private bool m_bUnsaved = false;
+        private bool m_bManualMapEdits;
         private bool m_bMonstersChanged = false;
         private bool m_bShowingCustomBackgroundError = false;
         private bool m_bAskingCorrectBook = false;
@@ -245,7 +246,18 @@ namespace WhereAreWe
 
         public void SetUnsaved(bool bUnsaved, bool bCheckLabels)
         {
-            // This is for the file
+            m_bManualMapEdits = bUnsaved;
+            SetMapBookDirty(bUnsaved, bCheckLabels);
+        }
+
+        internal void SetTrackingDirtyUnsaved()
+        {
+            SetDirty();
+            SetMapBookDirty(true, true);
+        }
+
+        private void SetMapBookDirty(bool bUnsaved, bool bCheckLabels)
+        {
             m_bUnsaved = bUnsaved;
             if (bCheckLabels)
                 CheckLabelWindow();
@@ -255,6 +267,23 @@ namespace WhereAreWe
         public MainForm()
         {
             InitializeComponent();
+            menuGame.DropDownItems.Insert(0, new ToolStripMenuItem(
+                ProfileText("Spielprofil wechseln…", "Switch game profile…"), null, (sender, args) => SwitchGameProfile()));
+            var shortcutItem = new ToolStripMenuItem(
+                ProfileText("Spielverknüpfung ändern…", "Change game shortcut…"), null, (sender, args) =>
+                {
+                    var settings = Properties.Settings.Default;
+                    if (ChooseGameShortcut(settings.Game))
+                        SaveProfileSettings();
+                });
+            menuGame.DropDownItems.Insert(1, shortcutItem);
+            menuGame.DropDownOpening += (sender, args) =>
+                shortcutItem.Visible = !Properties.Settings.Default.UsesScummVm &&
+                    Properties.Settings.Default.Game != GameNames.None;
+            Extended.GermanUi.LocalizeControlTree(this);
+            menuHelp.DropDownItems.Add(new ToolStripMenuItem(
+                ProfileText("Switch to English", "Auf Deutsch wechseln"), null, (sender, args) => ChangeInterfaceLanguage()));
+            Extended.ScummVmBridge.AttachUi(this, Extended.GermanUi.IsGerman);
 
             // These items must match the order of the first entries in the Action enum
             m_menuItems = new ToolStripMenuItem[] { miFileNew, miFileOpen, miFileSave, miFileSaveAs, miFileExportPNG, miFileExportZIP, miFileExit, 
@@ -330,7 +359,8 @@ namespace WhereAreWe
                 return;
 
             m_timerWatchdog.Stop();
-            GameNames game = MemoryHacker.FindKnownGame();
+            GameNames game = Properties.Settings.Default.UsesScummVm
+                ? GameNames.MightAndMagic45 : MemoryHacker.FindKnownGame();
             if (m_hacker != null && m_hacker.Game != game && game != GameNames.None)
             {
                 m_hacker.Stop();
@@ -548,7 +578,7 @@ namespace WhereAreWe
                 CurrentSheet.SetActiveSquaresDrawn();
                 if (dp.MapChanged)
                 {
-                    SetUnsaved();
+                    SetMapBookDirty(true, true);
                     if (CurrentSheet.YouAreHere != null && Properties.Settings.Default.HideUnvisitedDottedLines)
                     {
                         foreach (Point pt in Global.PointsAround(CurrentSheet.YouAreHere.PrimaryCoordinates))
@@ -680,26 +710,10 @@ namespace WhereAreWe
             List<string> listFiles = new List<string>();
             foreach (MapSheet sheet in m_mapBook.Sheets)
             {
-                if (sheet.UseUnvisitedBitmap && !File.Exists(sheet.UnvisitedBitmapFile))
-                {
-                    bool bAdd = false;
-                    if (m_strCurrentFile.StartsWith(":"))
-                        bAdd = true;
-                    else
-                    {
-                        try
-                        {
-                            if (!File.Exists(Path.Combine(Path.GetDirectoryName(m_strCurrentFile), Path.GetFileName(sheet.UnvisitedBitmapFile))))
-                                bAdd = true;
-                        }
-                        catch (Exception)
-                        {
-                            bAdd = true;
-                        }
-                    }
-                    if (bAdd && !listFiles.Contains(sheet.UnvisitedBitmapFile))
-                        listFiles.Add(sheet.UnvisitedBitmapFile);
-                }
+                if (sheet.UseUnvisitedBitmap &&
+                    ImageCache.ResolveBitmapFile(sheet.UnvisitedBitmapFile, sheet.DefaultDirectory) == null &&
+                    !listFiles.Contains(sheet.UnvisitedBitmapFile))
+                    listFiles.Add(sheet.UnvisitedBitmapFile);
             }
             if (listFiles.Count > 0 && !m_bShowingCustomBackgroundError)
             {
@@ -710,18 +724,24 @@ namespace WhereAreWe
                     sb.AppendFormat("{0}", str);
                     sb.AppendLine();
                 }
-                string strPlural = listFiles.Count > 1 ? "s" : "";
-                DoNotShowAgainForm form = new DoNotShowAgainForm(String.Format("Missing image file{0}", strPlural),
-                    String.Format("This map book is trying to use the following file{0}, which could not be found:\r\n\r\n{1}", strPlural, sb.ToString()));
-                form.Owner = this;
-                DelayFocus(form);
-                if (form.ShowDialog() == DialogResult.OK)
+                string title = ProfileText("Kartenhintergrund fehlt", "Map background missing");
+                string message = ProfileText(
+                    "Das Kartenbuch verweist auf die folgenden Hintergrundbilder. WhereAreWe kann die Karte auch ohne diese Bilder anzeigen.",
+                    "The map book references the following missing background images. WhereAreWe can still display the map without them.");
+                try
                 {
-                    if (form.DoNotShowAgain)
-                        Properties.Settings.Default.WarnIfMissingCustomBackground = false;
+                    using (var form = new DoNotShowAgainForm(title, message + "\r\n\r\n" + sb))
+                    {
+                        form.Owner = this;
+                        DelayFocus(form);
+                        if (form.ShowDialog() == DialogResult.OK && form.DoNotShowAgain)
+                            Properties.Settings.Default.WarnIfMissingCustomBackground = false;
+                    }
                 }
-                form = null;
-                m_bShowingCustomBackgroundError = false;
+                finally
+                {
+                    m_bShowingCustomBackgroundError = false;
+                }
                 return true;
             }
             return false;
@@ -754,20 +774,23 @@ namespace WhereAreWe
             UpdateLiveMap();
         }
 
-        private void LoadFileThread(object file)
+        private void LoadFileThread(string file, bool recoveredBackup)
         {
             try
             {
-                string strFile = (string)file;
-                m_strCurrentFile = strFile;
-                m_mapBook = m_serializer.Load(strFile);
+                MapBook book = m_serializer.Load(file);
                 if (m_evtShutdown.WaitOne(0))
                     return;
+                m_strCurrentFile = recoveredBackup ? String.Empty : file;
+                m_mapBook = book;
                 BeginInvoke(new VoidDelegate(LoadFileFinished));
             }
             catch (Exception ex)
             {
-                BeginInvoke(new ErrorDelegate(CaughtThreadException), String.Format("The file \"{0}\" could not be opened.\r\nException: {1}", (string) file, ex.Message), "Error opening file");
+                string message = ProfileText("Die Datei „{0}“ konnte nicht geöffnet werden.\r\nFehler: {1}",
+                    "The file \"{0}\" could not be opened.\r\nError: {1}");
+                BeginInvoke(new ErrorDelegate(CaughtThreadException), String.Format(message, file, ex.Message),
+                    ProfileText("Datei konnte nicht geöffnet werden", "Error opening file"));
             }
         }
 
@@ -776,7 +799,7 @@ namespace WhereAreWe
             MessageBox.Show(strMessage, strCaption, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        private void LoadFileWithoutConfirmation(string strFile, bool bAsync = true)
+        private void LoadFileWithoutConfirmation(string strFile, bool bAsync = true, bool recoveredBackup = false)
         {
             if (!CheckMapsUnlocked())
                 return;
@@ -794,15 +817,15 @@ namespace WhereAreWe
                 {
                     if (bAsync)
                     {
-                        ParameterizedThreadStart ts = new ParameterizedThreadStart(LoadFileThread);
-                        threadLoadFile = new Thread(ts);
-                        threadLoadFile.Start(strFile);
+                        threadLoadFile = new Thread(() => LoadFileThread(strFile, recoveredBackup));
+                        threadLoadFile.Start();
                         return;
                     }
                     else
                     {
-                        m_strCurrentFile = strFile;
-                        m_mapBook = m_serializer.Load(strFile);
+                        MapBook book = m_serializer.Load(strFile);
+                        m_strCurrentFile = recoveredBackup ? String.Empty : strFile;
+                        m_mapBook = book;
                         LoadFileFinished();
                         bRetry = false;
                     }
@@ -2728,7 +2751,7 @@ namespace WhereAreWe
 
                         m_lastCartography = cart;
                         if (m_mapBook.UpdateVisited(CurrentSheet, m_lastCartography, Hacker.CartographyCanUnvisitSquares))
-                            SetDirtyUnsaved();
+                            SetTrackingDirtyUnsaved();
                         if (m_bNeedCartUpdate)
                             ForceRefreshOnDisplay();
                         else if (Hacker.PointInMap(Hacker.GetPartyPosition()))  // If the current location is off the map, don't bother
@@ -2854,6 +2877,30 @@ namespace WhereAreWe
             m_dtMonsterUpdate = DateTime.MinValue;
         }
 
+        private void SaveAutomaticMapBackup()
+        {
+            string path = Properties.Settings.Default.AutoSaveFile;
+            try
+            {
+                UpdateBookExtraData();
+                path = Environment.ExpandEnvironmentVariables(path);
+                m_serializer.Save(m_mapBook, path);
+                m_dtLastAutosave = DateTime.Now;
+                Global.LogWarning(String.Format("Autosaved to {0} on {1} at {2}",
+                    path, m_dtLastAutosave.ToShortDateString(), m_dtLastAutosave.ToShortTimeString()));
+            }
+            catch (Exception ex)
+            {
+                Properties.Settings.Default.AutoSave = false;
+                string message = ProfileText(
+                    "Die automatische Sicherung konnte nicht unter „{0}“ gespeichert werden und wurde deaktiviert.\r\n\r\nFehler: {1}",
+                    "The automatic backup could not be saved to \"{0}\" and has been disabled.\r\n\r\nError: {1}");
+                MessageBox.Show(this, String.Format(message, path, ex.Message),
+                    ProfileText("Automatische Sicherung fehlgeschlagen", "Automatic backup failed"),
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void timerDirty_Tick(object sender, EventArgs e)
         {
             if (m_bInDirtyTimer || m_bSuspendMapUpdates)
@@ -2972,22 +3019,7 @@ namespace WhereAreWe
                         Properties.Settings.Default.AutosaveSeconds = 10;
 
                     if ((DateTime.Now - m_dtLastAutosave).TotalSeconds > Properties.Settings.Default.AutosaveSeconds)
-                    {
-                        try
-                        {
-                            UpdateBookExtraData();
-                            string strFile = Environment.ExpandEnvironmentVariables(Properties.Settings.Default.AutoSaveFile);
-                            m_serializer.Save(m_mapBook, strFile);
-                            Global.LogWarning(String.Format("Autosaved to {0} on {1} at {2}", strFile, DateTime.Now.ToShortDateString(), DateTime.Now.ToShortTimeString()));
-                            m_dtLastAutosave = DateTime.Now;
-                        }
-                        catch (Exception ex)
-                        {
-                            MessageBox.Show(String.Format("Could not autosave to {0}.  Autosave has been disabled.\r\n\r\nException: {1}", Properties.Settings.Default.AutoSaveFile, ex.Message),
-                                "Error autosaving", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                            Properties.Settings.Default.AutoSave = false;
-                        }
-                    }
+                        SaveAutomaticMapBackup();
                 }
 
                 if (m_bLaunchFinished)
@@ -3366,6 +3398,7 @@ namespace WhereAreWe
             m_ptCurrentNote = pt;
             UpdateLocation(pt);
             m_noteCurrent = CurrentSheet.NoteAtPoint(pt);
+            bool newNote = m_noteCurrent == null;
             if (m_noteCurrent == null)
             {
                 if (bReadOnly)
@@ -3375,7 +3408,7 @@ namespace WhereAreWe
 
             tbNote.ReadOnly = bReadOnly;
             m_bEditingNote = true;
-            tbNote.Text = m_noteCurrent.Text;
+            tbNote.Text = Extended.GermanUi.DisplayText(m_noteCurrent.Text);
             pbSelectColor.BackColor = m_noteCurrent.Color;
             tbSymbol.Text = m_noteCurrent.Symbol;
             tbSymbol.ForeColor = m_noteCurrent.Color;
@@ -3390,7 +3423,7 @@ namespace WhereAreWe
                 btnClearNote.Visible = true;
                 SetDirty();
                 tbSymbol.ReadOnly = false;
-                if (tbSymbol.Text == "")
+                if (newNote && tbSymbol.Text == "")
                 {
                     tbSymbol.Text = "N";
                     tbSymbol.ForeColor = Color.Black;
@@ -3805,9 +3838,15 @@ namespace WhereAreWe
         {
             try
             {
-                if (m_bUnsaved)
+                if (m_bEditingNote)
+                    FinishNote();
+
+                if (m_bManualMapEdits)
                 {
-                    switch (MessageBox.Show("Do you want to save changes to " + DisplayFileName() + "?", "Exit Program", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Exclamation))
+                    string question = ProfileText("Änderungen am Kartenbuch „{0}“ vor dem Beenden speichern?",
+                        "Save changes to the map book \"{0}\" before closing?");
+                    switch (MessageBox.Show(this, String.Format(question, DisplayFileName()),
+                        ProfileText("WhereAreWe beenden", "Exit WhereAreWe"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question))
                     {
                         case DialogResult.Yes:
                             if (!SaveCurrentFile())
@@ -3824,6 +3863,17 @@ namespace WhereAreWe
                         default:
                             break;
                     }
+                }
+
+                if (LanguageAfterRestart != null &&
+                    !Properties.Settings.Default.TrySaveInterfaceLanguage(LanguageAfterRestart))
+                {
+                    e.Cancel = true;
+                    MessageBox.Show(this, ProfileText(
+                        "Die Spracheinstellung konnte nicht gespeichert werden.",
+                        "The language preference could not be saved."),
+                        ProfileText("Sprache", "Language"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
 
                 m_bShuttingDown = true;
@@ -3856,7 +3906,7 @@ namespace WhereAreWe
                 SaveAndDestroy(m_formTrainingAssistant, WindowType.TrainingAssistant);
                 SaveAndDestroy(m_formQuickRef, WindowType.QuickRef, true);
                 SaveAndDestroy(m_formQuests, WindowType.Quests, true);
-                if (Properties.Settings.Default.SaveDOSBoxPosition)
+                if (m_hacker != null && Properties.Settings.Default.SaveDOSBoxPosition)
                     Properties.Settings.Default.DOSBoxPosition = m_hacker.GetDOSBoxRect().Location;
                 SaveAndDestroy(m_formSelectSheet, WindowType.SheetSelector, false);
                 if (Global.FormVisible(m_formEditLabels))
@@ -3878,7 +3928,14 @@ namespace WhereAreWe
                 Properties.Settings.Default.Windows = Global.Windows;
             Properties.Settings.Default.MemoryGuesses = Global.MemoryGuesses;
             Properties.Settings.Default.GracefulShutdown = true;
-            Properties.Settings.Default.Save();
+            try
+            {
+                Properties.Settings.Default.Save();
+            }
+            catch (System.Configuration.ConfigurationErrorsException ex)
+            {
+                Global.LogWarning("WhereAreWe settings could not be saved on exit: " + ex.Message);
+            }
         }
 
         private void UpdateEditMenu()
@@ -4062,13 +4119,14 @@ namespace WhereAreWe
                 note.Text = Properties.Resources.ClickToAddNote;
             }
 
-            if (tbNote.Text != note.Text)
-                tbNote.Text = note.Text;
+            string displayedText = Extended.GermanUi.DisplayText(note.Text);
+            if (tbNote.Text != displayedText)
+                tbNote.Text = displayedText;
 
             if (pbSelectColor.BackColor != note.Color)
                 pbSelectColor.BackColor = note.Color;
 
-            if (tbSymbol.Text != note.Text)
+            if (tbSymbol.Text != note.Symbol)
                 tbSymbol.Text = note.Symbol;
 
             if (tbSymbol.ForeColor != note.Color)
@@ -4396,9 +4454,8 @@ namespace WhereAreWe
             ShowToolbar(Properties.Settings.Default.ShowToolbar);
             CheckShortcuts();
 
-            bool bLaunchedGame = false;
-            if (!Properties.Settings.Default.WizardRun)
-                bLaunchedGame = RunWizard();
+            if (!Properties.Settings.Default.WizardRun && m_clOptions.Game == GameNames.None)
+                SelectStartupProfile();
 
             SetInternalMapMenu();
 
@@ -4441,34 +4498,26 @@ namespace WhereAreWe
             SelectBlock(0);
             SelectLine(0);
 
-            bool bTest = Properties.Settings.Default.GracefulShutdown;
-
-            if (!Properties.Settings.Default.GracefulShutdown &&
-                Properties.Settings.Default.AutoSave && 
-                File.Exists(Environment.ExpandEnvironmentVariables(Properties.Settings.Default.AutoSaveFile)) &&
-                MessageBox.Show("\"Where Are We?\" did not shut down properly the last time it was run; would you like to open the autosave file?",
-                    "Previous crash detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (!TryRecoverAutomaticMapBackup())
             {
-                LoadFileWithoutConfirmation(Environment.ExpandEnvironmentVariables(Properties.Settings.Default.AutoSaveFile), true);
-                m_strCurrentFile = String.Empty;    // don't save back to the autosave by pressing Ctrl+S
+                if (!String.IsNullOrWhiteSpace(m_clOptions.Map))
+                    LoadFileWithoutConfirmation(m_clOptions.Map, true);
+                else if (AutoLoadFile == Global.InternalMapString || File.Exists(AutoLoadFile))
+                    LoadFileWithoutConfirmation(AutoLoadFile, true);
             }
-            else if (!String.IsNullOrWhiteSpace(m_clOptions.Map))
-                LoadFileWithoutConfirmation(m_clOptions.Map, true);
-            else if (AutoLoadFile == Global.InternalMapString || File.Exists(AutoLoadFile))
-                LoadFileWithoutConfirmation(AutoLoadFile, true);
 
             SetMode(Properties.Settings.Default.DefaultMode);
 
-            if (!bLaunchedGame)
-                CreateHacker(Properties.Settings.Default.Game, false);
+            CreateHacker(Properties.Settings.Default.Game, false);
 
             SetNoteTemplateMenu();
 
-            if ((m_hacker == null || !m_hacker.Running) && Properties.Settings.Default.AutoLaunchGame)
+            if ((m_hacker == null || !m_hacker.Running) && Properties.Settings.Default.Game != GameNames.None &&
+                Properties.Settings.Default.AutoLaunchGame && !Properties.Settings.Default.UsesScummVm)
             {
                 LaunchGame(Properties.Settings.Default.Game);
             }
-            else if (m_hacker != null)
+            else if (m_hacker != null && !Properties.Settings.Default.UsesScummVm)
             {
                 if (NativeMethods.IsMinimized(Hacker.DOSBoxWindow))
                     NativeMethods.RestoreWindow(Hacker.DOSBoxWindow);
@@ -4486,13 +4535,31 @@ namespace WhereAreWe
             if (!System.Diagnostics.Debugger.IsAttached)    // Don't warn about the autosave every time we debug the program
             {
                 Properties.Settings.Default.GracefulShutdown = false;   // Set to true when the program exits, to detect crashes
-                Properties.Settings.Default.Save();
+                Extended.ScummVmBridge.SaveStartupSettings(Properties.Settings.Default);
             }
 
             m_bInDirtyTimer = false;
             SetDirty();
             m_timerDirty.Start();
             m_timerWatchdog.Start();
+        }
+
+        private bool TryRecoverAutomaticMapBackup()
+        {
+            var settings = Properties.Settings.Default;
+            if (settings.GracefulShutdown || !settings.AutoSave)
+                return false;
+
+            string path = Environment.ExpandEnvironmentVariables(settings.AutoSaveFile);
+            if (!File.Exists(path) || MessageBox.Show(this, ProfileText(
+                "WhereAreWe wurde zuletzt nicht regulär beendet. Möchtest du die automatische Sicherung des Kartenbuchs öffnen?",
+                "WhereAreWe did not close normally last time. Open the automatic map book backup?"),
+                ProfileText("Kartenbuch wiederherstellen", "Recover map book"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return false;
+
+            LoadFileWithoutConfirmation(path, recoveredBackup: true);
+            return true;
         }
 
         private void CreateHacker(GameNames game, bool bShowErrors = true, bool bIgnoreAutoshow = false)
@@ -4589,6 +4656,11 @@ namespace WhereAreWe
                         Games.Name(game), proc.StartInfo.FileName), "Invalid Shortcut Path");
                     return;
                 }
+                // Shell links define their own target, arguments and working directory.
+                if (!String.Equals(Path.GetExtension(str), ".lnk", StringComparison.OrdinalIgnoreCase))
+                    proc.StartInfo.WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(str));
+                proc.StartInfo.UseShellExecute = true;
+
                 if (!proc.Start())
                 {
                     m_showNext = new ShowNext(String.Format("Could not launch shortcut for game \"{0}\"\r\nPlease check the path in the options dialog.",
@@ -4636,7 +4708,7 @@ namespace WhereAreWe
 
         private void EndEditNote()
         {
-            tbNote.ScrollBars = ScrollBars.None;
+            tbNote.ScrollBars = ScrollBars.Vertical;
             m_bEditingNote = false;
             tbNote.ReadOnly = true;
             tbSymbol.ReadOnly = true;
@@ -4672,7 +4744,7 @@ namespace WhereAreWe
             if (Properties.Settings.Default.ReadOnlyNotes)
                 return;
 
-            if (!String.IsNullOrEmpty(tbNote.Text))
+            if (!String.IsNullOrEmpty(note.Text) || !String.IsNullOrEmpty(note.Symbol))
             {
                 CurrentSheet.ClearRedo();
                 CurrentSheet.AddUndoNote(note.Location);
@@ -4706,12 +4778,19 @@ namespace WhereAreWe
         {
             if (!Properties.Settings.Default.ReadOnlyNotes && Mode != BlockMode.Play)
             {
-                if (m_noteCurrent != null)
+                string editedText = tbNote.Text;
+                if (m_noteCurrent != null && String.Equals(editedText,
+                    Extended.GermanUi.DisplayText(m_noteCurrent.Text), StringComparison.Ordinal))
+                    editedText = m_noteCurrent.Text;
+
+                if (m_noteCurrent != null && !Extended.EmulatorSupport.SameMapNote(
+                    m_noteCurrent.Text, editedText, m_noteCurrent.Symbol, tbSymbol.Text,
+                    m_noteCurrent.Color, pbSelectColor.BackColor))
                 {
                     m_noteCanceled = null;
                     CurrentSheet.ClearRedo();
                     CurrentSheet.AddUndoNote(m_noteCurrent.Location);
-                    m_noteCurrent.Text = tbNote.Text;
+                    m_noteCurrent.Text = editedText;
                     m_noteCurrent.Symbol = tbSymbol.Text;
                     m_noteCurrent.Color = pbSelectColor.BackColor;
                     CurrentSheet.SetNote(m_noteCurrent);
@@ -4752,6 +4831,9 @@ namespace WhereAreWe
 
         private void MenuViewFitWindow()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             FitWindow();
         }
 
@@ -4779,7 +4861,11 @@ namespace WhereAreWe
 
             if (m_bUnsaved)
             {
-                switch (MessageBox.Show("Do you want to save changes to " + DisplayFileName() + "?", "New Map", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Exclamation))
+                string message = ProfileText(
+                    "Änderungen am Kartenbuch „{0}“ speichern, bevor ein neues erstellt wird?",
+                    "Save changes to the map book \"{0}\" before starting a new one?");
+                switch (MessageBox.Show(this, String.Format(message, DisplayFileName()),
+                    ProfileText("Neues Kartenbuch", "New map book"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Exclamation))
                 {
                     case DialogResult.Yes:
                         if (!SaveCurrentFile())
@@ -4851,6 +4937,146 @@ namespace WhereAreWe
         }
 
         public bool InOptions { get { return m_bShowingOptions; } }
+
+        internal string LanguageAfterRestart { get; private set; }
+
+        private void ChangeInterfaceLanguage()
+        {
+            LanguageAfterRestart = ProfileText("en", "de");
+            Close();
+            if (!IsDisposed)
+                LanguageAfterRestart = null;
+        }
+
+        private static string ProfileText(string german, string english)
+        {
+            return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? german : english;
+        }
+
+        private GameNames ChooseGameProfile(GameNames currentGame, out string emulator)
+        {
+            bool german = ProfileText("de", "en") == "de";
+            var settings = Properties.Settings.Default;
+            string currentEmulator = currentGame == GameNames.MightAndMagic45 ? settings.XeenEmulator : "DOSBox";
+            using (var dialog = new GameProfileForm(german, Environment.Is64BitProcess, currentGame, currentEmulator))
+            {
+                bool accepted = dialog.ShowDialog(this) == DialogResult.OK;
+                emulator = accepted ? dialog.Emulator : null;
+                return accepted ? dialog.Game : GameNames.None;
+            }
+        }
+
+        private void ApplyGameProfile(GameNames game, string emulator)
+        {
+            if (emulator == "DOSBox")
+                OfferShortcutSetup(game);
+            var settings = Properties.Settings.Default;
+            if (game == GameNames.MightAndMagic45)
+                settings.XeenEmulator = emulator;
+            settings.Game = game;
+            settings.WizardRun = true;
+        }
+
+        private void SelectStartupProfile()
+        {
+            string emulator;
+            GameNames game = ChooseGameProfile(GameNames.None, out emulator);
+            if (game != GameNames.None)
+            {
+                ApplyGameProfile(game, emulator);
+                SaveProfileSettings();
+            }
+        }
+
+        private void OfferShortcutSetup(GameNames game)
+        {
+            string shortcut = Properties.Settings.Default.AutoLaunchShortcuts.Get(game, String.Empty);
+            if (File.Exists(shortcut))
+                return;
+
+            string message = ProfileText(
+                "Du kannst das Spiel selbst starten. Möchtest du jetzt eine Spielverknüpfung für den Start aus WhereAreWe einrichten?",
+                "You can start the game yourself. Would you like to set up a shortcut to launch it from WhereAreWe?");
+            if (MessageBox.Show(this, message, ProfileText("Spielverknüpfung", "Game shortcut"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            ChooseGameShortcut(game);
+        }
+
+        private bool ChooseGameShortcut(GameNames game)
+        {
+            var shortcuts = Properties.Settings.Default.AutoLaunchShortcuts;
+            using (var dialog = new OpenFileDialog())
+            {
+                string current = shortcuts.Get(game, String.Empty);
+                if (File.Exists(current))
+                    dialog.FileName = current;
+                dialog.Title = ProfileText("Spielverknüpfung auswählen", "Select game shortcut");
+                dialog.Filter = ProfileText("Spielverknüpfungen", "Game shortcuts") + "|*.lnk;*.exe;*.bat;*.cmd";
+                dialog.DereferenceLinks = false;
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return false;
+                shortcuts.Set(game, dialog.FileName);
+                return true;
+            }
+        }
+
+        private void SaveProfileSettings()
+        {
+            try
+            {
+                Properties.Settings.Default.Save();
+            }
+            catch (System.Configuration.ConfigurationErrorsException)
+            {
+                MessageBox.Show(this, ProfileText(
+                    "Das Spielprofil gilt für diese Sitzung und konnte nicht gespeichert werden.",
+                    "The game profile applies to this session and could not be saved."),
+                    ProfileText("Spielprofil", "Game profile"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void SwitchGameProfile()
+        {
+            var settings = Properties.Settings.Default;
+            string emulator;
+            GameNames game = ChooseGameProfile(settings.Game, out emulator);
+            if (game == GameNames.None)
+                return;
+
+            bool gameChanged = game != settings.Game;
+            if (!gameChanged && (game != GameNames.MightAndMagic45 || settings.XeenEmulator == emulator))
+                return;
+
+            if (gameChanged && m_bUnsaved)
+            {
+                string message = ProfileText("Änderungen am aktuellen Kartenbuch speichern?",
+                    "Save changes to the current map book?");
+                DialogResult answer = MessageBox.Show(this, message,
+                    ProfileText("Spielprofil wechseln", "Switch game profile"),
+                    MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (answer == DialogResult.Cancel || (answer == DialogResult.Yes && !SaveCurrentFile()))
+                    return;
+            }
+
+            if (m_hacker != null)
+                m_hacker.Stop();
+            ApplyGameProfile(game, emulator);
+            if (gameChanged)
+            {
+                string map = AutoLoadFile;
+                if (map != Global.InternalMapString && !File.Exists(map))
+                    map = Games.MapForGame(game);
+                LoadFileWithoutConfirmation(map);
+            }
+            CreateHacker(game, false);
+            SetFormHackers();
+            UpdateGameMenu();
+            m_bMapMenuDirty = true;
+            ForceRefreshOnDisplay();
+            SaveProfileSettings();
+        }
 
         private bool RunWizard(int iStartPage = 0)
         {
@@ -4936,7 +5162,7 @@ namespace WhereAreWe
             if (!Properties.Settings.Default.WizardRun)
             {
                 CheckShortcuts();
-                RunWizard();
+                SelectStartupProfile();
             }
 
             m_bFocusingWindows = false;
@@ -5215,7 +5441,10 @@ namespace WhereAreWe
         private void ShowReadOnlyNotesMessage()
         {
             if (NativeMethods.ApplicationIsActivated())
-                MessageBox.Show("Notes are currently set to read-only.  This can be changed in the Options dialog.", "Read-only!", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, ProfileText(
+                    "Kartennotizen sind schreibgeschützt. Du kannst das in den Optionen ändern.",
+                    "Map notes are read-only. You can change this in Options."),
+                    ProfileText("Schreibgeschützte Kartennotizen", "Read-only map notes"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void MenuSheetAdd()
@@ -6310,6 +6539,9 @@ namespace WhereAreWe
 
         private void MenuView100pc()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             if (CurrentSheet.IsZoom(100))
                 return;
             CurrentSheet.SquareSize = new Size(16, 16);
@@ -6319,6 +6551,9 @@ namespace WhereAreWe
 
         private void MenuView200pc()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             if (CurrentSheet.IsZoom(200))
                 return;
             CurrentSheet.SquareSize = new Size(32, 32);
@@ -6328,6 +6563,9 @@ namespace WhereAreWe
 
         private void MenuView150pc()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             if (CurrentSheet.IsZoom(150))
                 return;
             CurrentSheet.SquareSize = new Size(24, 24);
@@ -6337,6 +6575,9 @@ namespace WhereAreWe
 
         private void MenuView300pc()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             if (CurrentSheet.IsZoom(300))
                 return;
             CurrentSheet.SquareSize = new Size(48, 48);
@@ -6366,6 +6607,9 @@ namespace WhereAreWe
 
         private void MenuViewFitWidth()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             int iWidth = (panelMain.Width - 2) / CurrentSheet.GridWidth;
             int iHeight = CurrentSheet.GridHeight * iWidth;
             if (iHeight > panelMain.Height)
@@ -6376,6 +6620,9 @@ namespace WhereAreWe
 
         private void MenuViewFitHeight()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, false);
+
             int iHeight = (panelMain.Height - 2) / CurrentSheet.GridHeight;
             int iWidth = CurrentSheet.GridWidth * iHeight;
             if (iWidth > panelMain.Width)
@@ -6386,6 +6633,9 @@ namespace WhereAreWe
 
         private void MenuViewFitInPanel()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                Extended.ScummVmBridge.SetNativeMapFitMode(this, true);
+
             int iWidth = (panelMain.Width - 2) / CurrentSheet.GridWidth;
             int iHeight = (panelMain.Height - 2) / CurrentSheet.GridHeight;
             int iMin = Math.Min(iWidth, iHeight);
@@ -6747,7 +6997,7 @@ namespace WhereAreWe
                 CurrentSheet.GetSquareAtGridPoint(pt)?.SetDirty(DirtyType.Back);
                 if (Global.UpdateCartography)
                     Hacker.ToggleCartography(TranslateToGameMap(pt), Toggle.Set);
-                SetDirtyUnsaved();
+                SetTrackingDirtyUnsaved();
             }
         }
 
@@ -6887,7 +7137,7 @@ namespace WhereAreWe
                                         if (square != null)
                                         {
                                             if (sheetTest.SetVisited(ptsExpected[0], true))
-                                                SetUnsaved();
+                                                SetMapBookDirty(true, true);
                                             if (Global.UpdateCartography)
                                                 Hacker.ToggleCartography(TranslateToGameMap(ptsExpected[0]), Toggle.Set);
                                             SetDirty();
@@ -6941,7 +7191,7 @@ namespace WhereAreWe
             if (bChanges || sheet.HasChanges)
             {
                 sheet.HasChanges = false;
-                SetUnsaved();
+                SetMapBookDirty(true, true);
             }
             if (sheet == CurrentSheet)
                 SetDirty();
@@ -6953,7 +7203,7 @@ namespace WhereAreWe
             if (sheet.HasChanges)
             {
                 sheet.HasChanges = false;
-                SetUnsaved();
+                SetMapBookDirty(true, true);
             }
             if (sheet == CurrentSheet)
                 SetDirty();
@@ -6975,7 +7225,7 @@ namespace WhereAreWe
             if (sheet.HasChanges)
             {
                 sheet.HasChanges = false;
-                SetUnsaved();
+                SetMapBookDirty(true, true);
             }
         }
 
@@ -6989,7 +7239,7 @@ namespace WhereAreWe
             if (sheet.HasChanges)
             {
                 sheet.HasChanges = false;
-                SetUnsaved();
+                SetMapBookDirty(true, true);
             }
             if (sheet == CurrentSheet)
                 SetDirty();
@@ -7072,6 +7322,13 @@ namespace WhereAreWe
             m_hacker.SetLocation(pt);
         }
 
+        private static string MapMenuSheetTitle(string title)
+        {
+            return String.IsNullOrWhiteSpace(title)
+                ? ProfileText("<ohne Titel>", "<untitled>")
+                : Extended.GermanUi.DisplayText(title);
+        }
+
         private void UpdateMapMenu(int iSheetIndex, string strText)
         {
             UpdateMapMenu(menuMaps.DropDownItems, iSheetIndex, strText);
@@ -7086,7 +7343,7 @@ namespace WhereAreWe
             {
                 if (item.Tag is SheetTag && ((SheetTag) item.Tag).Index == iSheetIndex)
                 {
-                    item.Text = strText;
+                    item.Text = MapMenuSheetTitle(strText);
                     return;
                 }
                 UpdateMapMenu(item.DropDownItems, iSheetIndex, strText);
@@ -7113,7 +7370,10 @@ namespace WhereAreWe
 
         private void GenerateMapMenu()
         {
-            ToolStripMenuItem root = new ToolStripMenuItem("&Maps");
+            if (Extended.ScummVmBridge.BuildNativeMapMenu(this))
+                return;
+
+            ToolStripMenuItem root = new ToolStripMenuItem(ProfileText("&Karten", "&Maps"));
             root.Name = "menuMaps";
             for (int i = 0; i < m_mapBook.Sheets.Count; i++)
             {
@@ -7127,15 +7387,14 @@ namespace WhereAreWe
                     ToolStripItem[] items = menuCurrent.DropDownItems.Find(strSubPath, false);
                     if (items.Length < 1)
                     {
-                        menuCurrent = (ToolStripMenuItem)menuCurrent.DropDownItems.Add(strSubPath);
+                        menuCurrent = (ToolStripMenuItem)menuCurrent.DropDownItems.Add(Extended.GermanUi.DisplayText(strSubPath));
                         menuCurrent.Name = strSubPath;
                     }
                     else
                         menuCurrent = (ToolStripMenuItem)items[0];
                 }
 
-                ToolStripMenuItem item = (ToolStripMenuItem)menuCurrent.DropDownItems.Add(String.IsNullOrWhiteSpace(m_mapBook.Sheets[i].Title) ? "<untitled>" : m_mapBook.Sheets[i].Title);
-                    //String.Format("{0}: {1}", menuCurrent.DropDownItems.Count + 1, String.IsNullOrWhiteSpace(m_mapBook.Sheets[i].Title) ? "<untitled>" : m_mapBook.Sheets[i].Title));
+                ToolStripMenuItem item = (ToolStripMenuItem)menuCurrent.DropDownItems.Add(MapMenuSheetTitle(m_mapBook.Sheets[i].Title));
                 item.Click += new EventHandler(menuMapsItem_Click);
                 item.Tag = new SheetTag(i);
                 if (i == m_iCurrentSheet)
@@ -7170,12 +7429,16 @@ namespace WhereAreWe
 
         private void MenuSheetClearVisited()
         {
-            if (MessageBox.Show("This will reset the \"visited\" status for this entire map sheet.  Are you sure you wish to do this?",
-                "Reset this sheet?", MessageBoxButtons.OKCancel, MessageBoxIcon.Exclamation) == DialogResult.OK)
+            if (MessageBox.Show(this, ProfileText(
+                "Besuchsmarkierungen für das gesamte aktuelle Kartenblatt zurücksetzen?",
+                "Reset visited squares for the entire current map sheet?"),
+                ProfileText("Besuchsmarkierungen zurücksetzen", "Reset visited squares"),
+                MessageBoxButtons.OKCancel, MessageBoxIcon.Exclamation) == DialogResult.OK)
             {
                 CurrentSheet.ClearRedo();
                 CurrentSheet.AddUndoVisited();
                 CurrentSheet.ResetVisited();
+                Extended.ScummVmBridge.AfterVisitedSheetReset(this);
                 SetUnsaved();
             }
             ForceRefreshOnDisplay();
@@ -7265,7 +7528,8 @@ namespace WhereAreWe
 
         private void CheckEncounters()
         {
-            if (!m_hacker.Running)
+            Extended.ScummVmBridge.MaintainNativeTreasureWindow(this);
+            if (m_hacker == null || !m_hacker.Running)
                 return;
 
             if (!Properties.Settings.Default.ShowEncounters)
@@ -7386,7 +7650,8 @@ namespace WhereAreWe
             if (info == null)
                 return;
 
-            if (!(info.Game.Casting && info.Game.ActingIsCaster))
+            bool scummVm = Extended.ScummVmBridge.IsScumm(m_hacker);
+            if (!(info.Game.Casting && info.Game.ActingIsCaster) || (scummVm && (info as MM45SpellInfo)?.Party == null))
             {
                 if (m_iSpellHideCount++ > 1)
                 {
@@ -7408,7 +7673,11 @@ namespace WhereAreWe
             }
 
             if (Global.FormVisible(m_formSpells))
+            {
+                if (scummVm && !m_formSpells.OpenedManually)
+                    m_formSpells.SetSpellInfo(info);
                 return;
+            }
 
             if (m_iSpellShowCount++ > 1)
             {
@@ -7437,6 +7706,14 @@ namespace WhereAreWe
 
         private void MenuGameEditRoster()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                if (!Extended.ScummVmBridge.ShowNativeRoster(this))
+                    MessageBox.Show(this, ProfileText("Starte zuerst eine World-of-Xeen-Partie in ScummVM.",
+                        "Start a World of Xeen session in ScummVM first."), "ScummVM", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             if (Game == GameNames.Wizardry4)
             {
                 MessageBox.Show("Wizardry 4 has no roster of characters and as such no roster editor is available.",
@@ -7489,6 +7766,9 @@ namespace WhereAreWe
 
         private void MenuGameCreationAssistant()
         {
+            if (HandleScummVmCreationAssistant())
+                return;
+
             switch (Game)
             {
                 case GameNames.Wizardry2:
@@ -7516,8 +7796,22 @@ namespace WhereAreWe
             m_showNext = new ShowNext(ShowNextType.QuickRef);
         }
 
+        private bool HandleScummVmCreationAssistant()
+        {
+            if (!Properties.Settings.Default.UsesScummVm)
+                return false;
+            if (!Extended.ScummVmBridge.HandleNativeCreationAssistant(this))
+                MessageBox.Show(this, ProfileText("Öffne in World of Xeen die Charaktererstellung, um den Assistenten zu nutzen.",
+                    "Open character creation in World of Xeen to use the assistant."),
+                    "ScummVM", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return true;
+        }
+
         private void ShowCreationAssistant()
         {
+            if (HandleScummVmCreationAssistant())
+                return;
+
             CheckGameMemory();
             if (!Properties.Settings.Default.EnableMemoryWrite)
             {
@@ -7569,6 +7863,23 @@ namespace WhereAreWe
 
         private bool MenuGameResetHacker()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                m_bOverrideAutoSwitch = true;
+                if (!CheckGameMemory() || m_hacker == null || !m_hacker.Running)
+                {
+                    m_showNext = new ShowNext(ProfileText(
+                        "Starte World of Xeen in ScummVM, bestätige die Warnmeldung und lade eine Partie.",
+                        "Start World of Xeen in ScummVM, confirm the warning and load a game."),
+                        ProfileText("Keine ScummVM-Partie verbunden", "No ScummVM game connected"));
+                    return false;
+                }
+
+                SetFormHackers();
+                CheckAutoShowWindows();
+                return true;
+            }
+
             if (m_hacker != null && m_hacker.DOSBoxWindow == IntPtr.Zero)
             {
                 m_showNext = new ShowNext("DOSBox is not running; please check your shortcuts on the Play tab of the Options", "No game detected");
@@ -8551,6 +8862,14 @@ namespace WhereAreWe
 
         private bool LaunchCurrentGame(bool bSkipAutoshowWindows = false)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                MessageBox.Show(this, ProfileText("Starte World of Xeen in ScummVM. WhereAreWe verbindet sich automatisch.",
+                    "Start World of Xeen in ScummVM. WhereAreWe connects automatically."),
+                    "ScummVM", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+
             if (!CheckMapsUnlocked())
                 return false;
 
@@ -9006,11 +9325,17 @@ namespace WhereAreWe
         {
             miGameLaunchCurrent.Enabled = !m_bExportingMaps;
             miGameShowEncounters.Checked = Properties.Settings.Default.ShowEncounters;
-            string strShort = Games.ShortName(Game);
-            if (String.IsNullOrWhiteSpace(strShort))
-                miGameLaunchCurrent.Text = "&Launch game (not set)";
-            else
-                miGameLaunchCurrent.Text = String.Format("&Launch \"{0}\"", Games.ShortName(Game));
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                miGameLaunchCurrent.Text = ProfileText("&Starthilfe für ScummVM …",
+                    "&ScummVM startup help …");
+                return;
+            }
+
+            string gameName = Games.ShortName(Game);
+            miGameLaunchCurrent.Text = String.IsNullOrWhiteSpace(gameName)
+                ? ProfileText("Spiel &starten (kein Spiel ausgewählt)", "&Launch game (not set)")
+                : String.Format(ProfileText("„{0}“ &starten", "&Launch \"{0}\""), gameName);
         }
 
         private void miCtxModeFill_Click(object sender, EventArgs e)
@@ -9093,12 +9418,22 @@ namespace WhereAreWe
             ActivateWindow<SheetSelectorForm>(ref m_formSelectSheet, WindowType.SheetSelector);
         }
 
+        private static bool MapTitleMatches(string title, string query)
+        {
+            return Extended.GermanUi.IsGerman
+                ? Extended.GermanUi.ContainsMapTitle(title, query)
+                : title.ToLower().Contains(query);
+        }
+
         public void SelectSheetByPartialName(string strName, bool bNextIfCurrent, bool bReverse)
         {
+            if (m_mapBook.Sheets.Count == 0 || String.IsNullOrEmpty(strName))
+                return;
+
             int iDelta = bReverse ? -1 : 1;
             string strLower = strName.ToLower();
             int iStart = m_iCurrentSheet;
-            if (CurrentSheet.Title.ToLower().Contains(strLower) && bNextIfCurrent)
+            if (MapTitleMatches(CurrentSheet.Title, strLower) && bNextIfCurrent)
                 iStart += iDelta;
 
             if (iStart >= m_mapBook.Sheets.Count)
@@ -9109,7 +9444,7 @@ namespace WhereAreWe
             int i = iStart;
             do
             {
-                if (m_mapBook.Sheets[i].Title.ToLower().Contains(strLower))
+                if (MapTitleMatches(m_mapBook.Sheets[i].Title, strLower))
                 {
                     SelectSheet(i);
                     break;
@@ -9380,7 +9715,8 @@ namespace WhereAreWe
 
             if (result != CureAllResult.MonstersNearby)
             {
-                Hacker.SetCureAllInfo(info, iAddress, partyAddresses);
+                if (!Extended.ScummVmBridge.SetCureAllChecked(Hacker, info, iAddress, partyAddresses))
+                    return false;
                 if (Properties.Settings.Default.RefreshDOSBox)
                     Hacker.RefreshConditions();
             }
@@ -9608,6 +9944,7 @@ namespace WhereAreWe
         {
             base.OnLoad(e);
             KeyPreview = true;
+            Extended.GermanUi.LocalizeControlTree(this);
         }
 
         private bool Handled(VoidHandler handler)

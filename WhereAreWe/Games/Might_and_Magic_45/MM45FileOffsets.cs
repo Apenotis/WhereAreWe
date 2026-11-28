@@ -2927,10 +2927,22 @@ namespace WhereAreWe
             Torch1, Torch2, Torch3, Torch4, Torch5, Torch6,
             Last };
         
-        public QuestGoal Goal(ByteIndex idx) { return Goal(m_bytes[(int)idx]); }
-        public QuestGoal Alive(PointIndex idx) { return Goal(m_points[(int)idx].X < 32); }
-        public QuestGoal Dead(PointIndex idx) { return Goal(m_points[(int)idx].X > 31); }
-        public Point Point(PointIndex idx) { return m_points[(int)idx]; }
+        public QuestGoal Goal(ByteIndex idx)
+        {
+            return Extended.ScummVmBridge.IsNativeQuestFacts(this) ? (QuestGoal)Extended.ScummVmBridge.NativeQuestScriptGoal(this, (int)idx) : Goal(m_bytes[(int)idx]);
+        }
+        public QuestGoal Alive(PointIndex idx)
+        {
+            return Extended.ScummVmBridge.IsNativeQuestFacts(this) ? Extended.ScummVmBridge.NativeQuestAlive(this, (int)idx) : Goal(m_points[(int)idx].X < 32);
+        }
+        public QuestGoal Dead(PointIndex idx)
+        {
+            return Extended.ScummVmBridge.IsNativeQuestFacts(this) ? Extended.ScummVmBridge.NativeQuestDead(this, (int)idx) : Goal(m_points[(int)idx].X > 31);
+        }
+        public Point Point(PointIndex idx)
+        {
+            return Extended.ScummVmBridge.IsNativeQuestFacts(this) ? Extended.ScummVmBridge.NativeQuestPoint(this, (int)idx) : m_points[(int)idx];
+        }
 
         public QuestGoal[] MultiDead(params PointIndex[] indices)
         {
@@ -2942,6 +2954,9 @@ namespace WhereAreWe
 
         public QuestGoal[] Goals(ByteIndex first, ByteIndex last)
         {
+            if (Extended.ScummVmBridge.IsNativeQuestFacts(this))
+                return (QuestGoal[])Extended.ScummVmBridge.NativeQuestScriptGoals(this, (int)first, (int)last);
+
             QuestGoal[] goals = new QuestGoal[(int)last - (int)first + 1];
             for (ByteIndex bi = first; bi <= last; bi++)
                 goals[(int)bi - (int)first] = Goal(m_bytes[(int)bi]);
@@ -2964,9 +2979,13 @@ namespace WhereAreWe
         {
             get
             {
-                QuestGoal[] disks = new QuestGoal[20];
-                for (ByteIndex idx = ByteIndex.Disk01; idx < ByteIndex.Disk20; idx++)
-                    disks[(int)(idx - ByteIndex.Disk01)] = Goal(idx);
+                if (Extended.ScummVmBridge.IsNativeQuestFacts(this))
+                    return Extended.ScummVmBridge.NativeQuestEnergyDisks(this);
+
+                int first = (int)ByteIndex.Disk01;
+                QuestGoal[] disks = new QuestGoal[(int)ByteIndex.Disk20 - first + 1];
+                for (int i = 0; i < disks.Length; i++)
+                    disks[i] = Goal((ByteIndex)(first + i));
                 return disks;
             }
         }

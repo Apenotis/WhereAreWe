@@ -79,6 +79,9 @@ namespace WhereAreWe
 
         private void miActiveEdit_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.HandleNativeEffectEdit(this))
+                return;
+
             if (lvActiveEffects.FocusedItem == null)
                 return;
 
@@ -107,6 +110,9 @@ namespace WhereAreWe
 
         private void miActiveAdd_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.HandleNativeEffectAdd(this))
+                return;
+
             MMEffectsEditForm form = new MMEffectsEditForm();
             form.SetMain(m_main, WindowType.Effects);
             Dictionary<MMEffects, MMEffectTag> tags = new Dictionary<MMEffects, MMEffectTag>(18);
@@ -126,6 +132,9 @@ namespace WhereAreWe
 
         private void miActiveRemove_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.HandleNativeEffectRemove(this))
+                return;
+
             if (lvActiveEffects.FocusedItem == null)
                 return;
 
@@ -154,6 +163,7 @@ namespace WhereAreWe
                 miActiveEdit.Enabled = false;
                 miActiveRemove.Enabled = false;
             }
+            Extended.ScummVmBridge.ApplyNativeEffectMenu(this);
         }
 
         private void lvActiveEffects_SizeChanged(object sender, EventArgs e)

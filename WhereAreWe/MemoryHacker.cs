@@ -1013,6 +1013,10 @@ namespace WhereAreWe
         {
             get
             {
+                var native = (byte[])Extended.ScummVmBridge.ActiveEffectsBytesNative(this);
+                if (native != null)
+                    return native;
+
                 return new byte[]
                 {
                     (byte) ProtFear,
@@ -1134,6 +1138,13 @@ namespace WhereAreWe
 
         public static Dictionary<MMEffects, MMEffectTag> GetEffects(MMActiveEffects active, GameNames game)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                var native = (Dictionary<MMEffects, MMEffectTag>)Extended.ScummVmBridge.EffectTagsNative(active, (int)game);
+                if (native != null)
+                    return native;
+            }
+
             switch (game)
             {
                 case GameNames.MightAndMagic1: return GetEffectsMM1(active);
@@ -3489,6 +3500,7 @@ namespace WhereAreWe
         protected const uint m_bufferSize = 65536;
         protected uint m_offsetFoundBlock = 0;
         protected System.Timers.Timer m_timerProcessWatchdog = new System.Timers.Timer(Properties.Settings.Default.WatchdogTimer);
+        private int m_watchdogRunning;
         protected bool m_bInitSuccess = false;
         private IntPtr m_hwndDOSBox = IntPtr.Zero;
         private List<MemoryBlock> m_blocks;
@@ -3560,11 +3572,15 @@ namespace WhereAreWe
             return new MemoryBytes(bytes, offset);
         }
 
+        protected virtual bool TranslateReadOffset(ref long offset, ulong length) { return true; }
+        protected virtual bool CanWriteGameMemory { get { return true; } }
+        protected virtual bool TranslateWriteOffset(ref long offset, ulong length) { return CanWriteGameMemory; }
         public bool ReadOffset(long offset, byte[] bytes)
         {
             if (m_block == null)
                 return false;
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong) bytes.Length)) return false;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong) (m_offsetFoundBlock + offset)), bytes, (ulong) bytes.Length, out pRead);
             return (pRead == bytes.Length);
         }
@@ -3577,6 +3593,7 @@ namespace WhereAreWe
             byte[] bytes = new byte[iMaxLength + 1];
             bytes[iMaxLength] = 0;
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong)bytes.Length - 1)) return String.Empty;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length - 1, out pRead);
             if (pRead != bytes.Length - 1)
                 return String.Empty;
@@ -3595,6 +3612,7 @@ namespace WhereAreWe
 
             byte[] bytes = new byte[2];
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong)bytes.Length)) return 0;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pRead);
             if (pRead != bytes.Length)
                 return 0;
@@ -3609,6 +3627,7 @@ namespace WhereAreWe
 
             byte[] bytes = new byte[2];
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong)bytes.Length)) return 0;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pRead);
             if (pRead != bytes.Length)
                 return 0;
@@ -3623,6 +3642,7 @@ namespace WhereAreWe
 
             byte[] bytes = new byte[4];
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong)bytes.Length)) return 0;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pRead);
             if (pRead != bytes.Length)
                 return 0;
@@ -3637,6 +3657,7 @@ namespace WhereAreWe
 
             byte[] bytes = new byte[1];
             long pRead;
+            if (!TranslateReadOffset(ref offset, (ulong)bytes.Length)) return 0;
             NativeMethods.ReadProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pRead);
             if (pRead != bytes.Length)
                 return 0;
@@ -3646,7 +3667,7 @@ namespace WhereAreWe
 
         public bool ReadOffset(long offset, byte[] bytes, uint length, out long iRead)
         {
-            if (m_block == null)
+            if (m_block == null || !TranslateReadOffset(ref offset, length))
             {
                 iRead = 0;
                 return false;
@@ -3667,7 +3688,7 @@ namespace WhereAreWe
 
         public bool WriteDirect(long address, byte[] bytes)
         {
-            if (m_block == null || bytes == null)
+            if (!CanWriteGameMemory || m_block == null || bytes == null)
                 return false;
             long pWritten;
             NativeMethods.WriteProcessMemory(m_handleGame, m_block.Offset((ulong)address), bytes, (ulong)bytes.Length, out pWritten);
@@ -3676,26 +3697,18 @@ namespace WhereAreWe
 
         public bool WriteByte(long offset, byte b)
         {
-            if (m_block == null)
-                return false;
-            byte[] bytes = new byte[] { b };
-            long pWritten;
-            NativeMethods.WriteProcessMemory(m_handleGame, m_block.Offset((ulong) (m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pWritten);
-            return (pWritten == bytes.Length);
+            return WriteOffset(offset, new byte[] { b });
         }
 
         public bool WriteOffset(long offset, byte[] bytes)
         {
-            if (m_block == null || bytes == null)
-                return false;
             long pWritten;
-            NativeMethods.WriteProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)bytes.Length, out pWritten);
-            return (pWritten == bytes.Length);
+            return bytes != null && WriteOffset(offset, bytes, bytes.Length, out pWritten);
         }
 
         public bool WriteOffset(long offset, byte[] bytes, int length)
         {
-            if (m_block == null || bytes == null)
+            if (!CanWriteGameMemory || m_block == null || bytes == null)
                 return false;
             long pWritten;
             NativeMethods.WriteProcessMemory(m_handleGame, m_block.Offset((ulong)(m_offsetFoundBlock + offset)), bytes, (ulong)length, out pWritten);
@@ -3704,21 +3717,22 @@ namespace WhereAreWe
 
         public bool WriteUInt16(long offset, UInt16 i)
         {
-            if (m_block == null)
+            if (!CanWriteGameMemory || m_block == null)
                 return false;
             return WriteOffset(offset, BitConverter.GetBytes(i));
         }
 
         public bool WriteInt16(long offset, Int16 i)
         {
-            if (m_block == null)
+            if (!CanWriteGameMemory || m_block == null)
                 return false;
             return WriteOffset(offset, BitConverter.GetBytes(i));
         }
 
         public bool WriteOffset(long offset, byte[] bytes, long length, out long pWritten)
         {
-            if (m_block == null || bytes == null)
+            if (m_block == null || bytes == null || length < 0 || length > bytes.Length
+                || !TranslateWriteOffset(ref offset, (ulong)length))
             {
                 pWritten = 0;
                 return false;
@@ -3849,7 +3863,7 @@ namespace WhereAreWe
         public static IntPtr FindDOSBoxWindow()
         {
             WindowFinder finder = new WindowFinder();
-            IntPtr[] hWnds = finder.FindWindowByRexeg(Properties.Settings.Default.DOSBoxClass, Properties.Settings.Default.DOSBoxCaption);
+            IntPtr[] hWnds = finder.FindWindowByRexeg(Extended.EmulatorSupport.WindowClass(Properties.Settings.Default.DOSBoxClass), Extended.EmulatorSupport.WindowCaption(Properties.Settings.Default.DOSBoxCaption));
             if (hWnds.Length == 0)
                 return IntPtr.Zero;
 
@@ -3882,6 +3896,9 @@ namespace WhereAreWe
 
         public bool SendKeysToDOSBox(int iSleepBetween, Keys[] keys, bool bSendModifiersUp = false, Keys keySurround = Keys.None)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return false;
+
             if (DOSBoxWindow == IntPtr.Zero || keys == null)
                 return false;
 
@@ -3978,6 +3995,9 @@ namespace WhereAreWe
 
         public void SendInputsToDOSBox(List<NativeMethods.INPUT> list, bool bSendModifiersUp = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return;
+
             if (DOSBoxWindow == IntPtr.Zero)
                 return;
 
@@ -4011,6 +4031,9 @@ namespace WhereAreWe
 
         public void SendStringToDOSBox(string str, bool bSendModifiersUp = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return;
+
             if (DOSBoxWindow == IntPtr.Zero)
                 return;
 
@@ -4024,6 +4047,9 @@ namespace WhereAreWe
 
         public void SendKeyUpToDOSBox(Keys[] keys)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return;
+
             if (DOSBoxWindow == IntPtr.Zero)
                 return;
 
@@ -4035,6 +4061,9 @@ namespace WhereAreWe
 
         public void SendKeyDownToDOSBox(Keys[] keys)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return;
+
             if (DOSBoxWindow == IntPtr.Zero)
                 return;
 
@@ -4059,6 +4088,10 @@ namespace WhereAreWe
 
         public static GameNames FindKnownGame()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.KnownGame() == (int)GameNames.MightAndMagic45
+                    ? GameNames.MightAndMagic45 : GameNames.None;
+
             Process[] aProcesses = GetDOSBoxProcesses();
             if (aProcesses == null)
                 return GameNames.None;
@@ -4069,7 +4102,7 @@ namespace WhereAreWe
                 {
                     if (game == GameNames.DOSBox)
                         continue;   // Not really a game
-                    if (Regex.IsMatch(proc.MainWindowTitle, Games.CurrentTitle(game)))
+                    if (Extended.EmulatorSupport.MatchTitle(proc.MainWindowTitle, Games.CurrentTitle(game)))
                         return game;
                 }
             }
@@ -4078,6 +4111,21 @@ namespace WhereAreWe
         }
 
         void m_timerProcessWatchdog_Elapsed(object sender, ElapsedEventArgs e)
+        {
+            if (Interlocked.Exchange(ref m_watchdogRunning, 1) != 0)
+                return;
+
+            try
+            {
+                ReconnectGameIfNeeded();
+            }
+            finally
+            {
+                Volatile.Write(ref m_watchdogRunning, 0);
+            }
+        }
+
+        private void ReconnectGameIfNeeded()
         {
             if ((m_handleGame != IntPtr.Zero && m_processGame.HasExited) || m_handleGame == IntPtr.Zero || NeedsReinitialize)
             {
@@ -4108,24 +4156,7 @@ namespace WhereAreWe
 
         public int FindBytes(byte[] source, int length, byte[] search, int start)
         {
-            if (length > source.Length)
-                length = source.Length;
-
-            int iSearchRange = length - search.Length;
-            int iSearchLength = search.Length;
-
-            for (int i = start; i < iSearchRange; i++)
-            {
-                for (int j = 0; j < search.Length; j++)
-                {
-                    if (source[i + j] != search[j])
-                        break;
-
-                    if (j == search.Length - 1)
-                        return i;
-                }
-            }
-            return -1;
+            return Extended.EmulatorSupport.FindBytes(source, length, search, start);
         }
 
         public bool Running
@@ -4154,22 +4185,55 @@ namespace WhereAreWe
         public bool Init()
         {
             m_bInitSuccess = false;
+            if (Properties.Settings.Default.UsesScummVm)
+                return Game == GameNames.MightAndMagic45 && Extended.ScummVmBridge.TryAttach(this);
+
+            if (m_handleGame != IntPtr.Zero)
+            {
+                NativeMethods.CloseHandle(m_handleGame);
+                m_handleGame = IntPtr.Zero;
+            }
+            m_block = null;
 
             Process proc = GetGameProcess();
-
             if (proc == null)
                 return false;
 
             m_processGame = proc;
-
             NativeMethods.ProcessAccessType access =
                   NativeMethods.ProcessAccessType.PROCESS_VM_READ
                 | NativeMethods.ProcessAccessType.PROCESS_QUERY_INFORMATION
                 | NativeMethods.ProcessAccessType.PROCESS_VM_WRITE
                 | NativeMethods.ProcessAccessType.PROCESS_VM_OPERATION;
 
-            m_handleGame = NativeMethods.OpenProcess((uint)access, 1, (uint)proc.Id);
+            IntPtr handle = NativeMethods.OpenProcess((uint)access, 1, (uint)proc.Id);
+            if (handle == IntPtr.Zero)
+                return false;
 
+            m_handleGame = handle;
+            try
+            {
+                return LocateDosGameMemory();
+            }
+            finally
+            {
+                // A process without a game signature must remain eligible for watchdog retry.
+                if (!m_bInitSuccess && m_handleGame == handle)
+                {
+                    NativeMethods.CloseHandle(handle);
+                    m_handleGame = IntPtr.Zero;
+                    m_block = null;
+                }
+            }
+        }
+
+        protected virtual bool AcceptDosMemoryLayout()
+        {
+            return true;
+        }
+
+        private bool LocateDosGameMemory()
+        {
             long MaxAddress = Int64.MaxValue;
             long address = 0;
             m_blocks = new List<MemoryBlock>();
@@ -4221,6 +4285,8 @@ namespace WhereAreWe
                             {
                                 m_block = block;
                                 m_offsetFoundBlock = guess.Index;
+                                if (!AcceptDosMemoryLayout())
+                                    return false;
                                 OnReinitialized(new EventArgs());
                                 m_bInitSuccess = true;
                                 return true;
@@ -4240,6 +4306,8 @@ namespace WhereAreWe
                 {
                     m_block = foundValues[0];
                     m_offsetFoundBlock = (uint)foundValues[0].Found;
+                    if (!AcceptDosMemoryLayout())
+                        return false;
                     OnReinitialized(new EventArgs());
                     m_bInitSuccess = true;
                     return true;
@@ -4480,6 +4548,11 @@ namespace WhereAreWe
             return DOSBoxVersion.SVNDaum;
         }
 
+        public virtual bool CanEditGameInfoItem(GameInfoItem item)
+        {
+            return item != null && item.Style == GameInfoItem.ShowStyle.Editable;
+        }
+
         public virtual bool SetGameInfoItem(GameInfoItem item)
         {
             if (!IsValid)
@@ -4547,25 +4620,8 @@ namespace WhereAreWe
 
         public static Process[] GetDOSBoxProcesses(string strProcessName = null)
         {
-            if (strProcessName == null)
-                strProcessName = Properties.Settings.Default.DosBoxProcessName;
-
-            string[] names = new string[] { strProcessName, strProcessName + "_debug", strProcessName + "_x64" };
-
-            Process[] aProcesses = null;
-            foreach (string strName in names)
-            {
-                aProcesses = Process.GetProcessesByName(strName);
-                if (aProcesses.Length > 0)
-                    break;
-            }
-            if (aProcesses.Length < 1)
-                aProcesses = Process.GetProcessesByName(Properties.Settings.Default.DosBoxProcessName2);
-
-            if (aProcesses.Length < 1)
-                return null;
-
-            return aProcesses;
+            var settings = Properties.Settings.Default;
+            return Extended.EmulatorSupport.Discover(strProcessName, settings.DosBoxProcessName, settings.DosBoxProcessName2);
         }
 
         public static Process GetProcess(string strTitleMatch, string strProcessName = null)
@@ -4576,7 +4632,7 @@ namespace WhereAreWe
 
             foreach (Process proc in aProcesses)
             {
-                if (Regex.IsMatch(proc.MainWindowTitle, strTitleMatch))
+                if (Extended.EmulatorSupport.MatchTitle(proc.MainWindowTitle, strTitleMatch))
                     return proc;
             }
             return null;

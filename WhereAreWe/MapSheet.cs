@@ -770,6 +770,9 @@ namespace WhereAreWe
 
         public MapSection[] GetSectionsCopy()
         {
+            if (Sections == null)
+                return new MapSection[0];
+
             MapSection[] sections = new MapSection[Sections.Length];
             for (int i = 0; i < Sections.Length; i++)
                 sections[i] = Sections[i].Clone();

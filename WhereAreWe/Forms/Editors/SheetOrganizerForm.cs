@@ -190,7 +190,7 @@ namespace WhereAreWe
                     SetMinimumZoom(200);
                     break;
                 case 4:  // Set all to ...
-                    SetMinimumZoom(AskForValue("Zoom level"));
+                    SetAllZoom(AskForValue(Extended.GermanUi.DisplayText("Zoom level")));
                     break;
                 case 5:  // Set all to 100%
                     SetAllZoom(100);

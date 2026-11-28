@@ -780,6 +780,7 @@ namespace WhereAreWe
                             case MM45WeaponIndex.BattleAxe:
                             case MM45WeaponIndex.GrandAxe:
                             case MM45WeaponIndex.GreatAxe:
+                            case MM45WeaponIndex.XeenSlayerSword:
                                  return ItemType.TwoHandMelee;
                             case MM45WeaponIndex.ShortBow:
                             case MM45WeaponIndex.LongBow:
@@ -796,6 +797,8 @@ namespace WhereAreWe
 
             set { Base.Type = value; }
         }
+
+        public override int MaxCharges { get { return (int)MM45ChargesFlags.ChargesMask; } }
 
         public byte ChargesByte
         {

@@ -747,7 +747,7 @@
             this.tbAutoSave.Name = "tbAutoSave";
             this.tbAutoSave.Size = new System.Drawing.Size(442, 20);
             this.tbAutoSave.TabIndex = 14;
-            this.tbAutoSave.Text = "%TEMP%\\WhereAreWe-autosave.waw";
+            this.tbAutoSave.Text = "%TEMP%\\WhereAreWe-Fork-autosave.waw";
             // 
             // comboDefaultMode
             // 

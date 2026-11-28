@@ -627,6 +627,13 @@ namespace WhereAreWe
 
         public static RosterFile Create(string strFile, bool bSilent)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+            {
+                var roster = (RosterFile)Extended.ScummVmBridge.RosterForPath(strFile);
+                if (roster != null)
+                    return roster;
+            }
+
             FileInfo info = new FileInfo(strFile);
             if (!info.Exists)
                 return null;
@@ -1147,11 +1154,17 @@ namespace WhereAreWe
 
         public override int SaveCharBytes(int iChar)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return -1;
+
             return SaveCharBytes(iChar, Chars[iChar].Town, Chars[iChar].Bytes);
         }
 
         public override int SaveCharBytes(int iChar, int town, byte[] bytes)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return -1;
+
             if (iChar > 19)
                 return -1;
 
@@ -1173,6 +1186,9 @@ namespace WhereAreWe
 
         public override bool Save(ListView lvCharacters)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return false;
+
             // Only save the first 20 characters; the other bytes are for hirelings, 
             // cartography data and whatnot
 
@@ -1308,11 +1324,17 @@ namespace WhereAreWe
 
         public override int SaveCharBytes(int iChar)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return -1;
+
             return SaveCharBytes(iChar, Chars[iChar].Town, Chars[iChar].Bytes);
         }
 
         public override int SaveCharBytes(int iChar, int town, byte[] bytes)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return -1;
+
             if (iChar > 19)
                 return -1;
 
@@ -1334,6 +1356,9 @@ namespace WhereAreWe
 
         public override bool Save(ListView lvCharacters)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return false;
+
             // Only save the first 20 characters; the other bytes are for hirelings, 
             // cartography data and whatnot
 

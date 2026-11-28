@@ -21,6 +21,7 @@ namespace WhereAreWe
             m_char = new MM45Character();
 
             FindEditableAttributes();
+            Extended.GermanUi.LocalizeControlTree(this);
         }
 
         public override int CharacterSize { get { return MM45Character.SizeInBytes; } }
@@ -107,7 +108,7 @@ namespace WhereAreWe
             m_commonCtrls.lvEquipped.EndUpdate();
 
             SetResistances(mm4Char.GetResistances());
-            m_commonCtrls.labelCondition.Text = MM45Character.ConditionString(mm4Char.Inventory, mm4Char.Condition, true);
+            m_commonCtrls.labelCondition.Text = Extended.GermanUi.DisplayText(MM45Character.ConditionString(mm4Char.Inventory, mm4Char.Condition, true));
             string strTip = mm4Char.Condition.Description;
             if (mm4Char.Inventory.BrokenEquipped)
                 strTip = strTip.TrimEnd() + "\r\nBroken Item: One or more items need repair";
@@ -141,13 +142,13 @@ namespace WhereAreWe
             MMCommonControls.labelRanged.Text = mm4Char.RangedDamageString;
             MMCommonControls.labelThievery.Text = Modifiers.ModString(mm4Char.Thievery, mm4Char.Modifiers.Thievery);
             labelKnownSpells.Text = mm4Char.Spells.KnownString(mm4Char.BasicClass);
-            m_tipSkills.SetToolTip(labelSecondarySkills, mm4Char.Skills.MultiLineDescription);
+            m_tipSkills.SetToolTip(labelSecondarySkills, Extended.GermanUi.DisplayText(mm4Char.Skills.MultiLineDescription));
             m_tipSkills.ShowAlways = true;
             m_tipSkills.AutoPopDelay = 32000;
-            labelSecondarySkills.Text = mm4Char.Skills.ToString();
-            labelReadySpell.Text = mm4Char.ReadySpellString;
+            labelSecondarySkills.Text = Extended.GermanUi.DisplayText(mm4Char.Skills.ToString());
+            labelReadySpell.Text = Extended.GermanUi.DisplayText(mm4Char.ReadySpellString);
 
-            labelBeacon.Text = mm4Char.Beacon.ToString(Hacker as MM45MemoryHacker);
+            labelBeacon.Text = Extended.GermanUi.DisplayText(mm4Char.Beacon.ToString(Hacker as MM45MemoryHacker));
 
             m_commonCtrls.llCureAll.Visible = mm4Char.IsHealer && Properties.Settings.Default.EnableMemoryWrite;
         }

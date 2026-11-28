@@ -157,9 +157,14 @@ namespace WhereAreWe
             miQuestsHideInvalid.Checked = Properties.Settings.Default.HideInvalidQuestGoals;
         }
 
+        private static string QuestText(string text)
+        {
+            return Extended.GermanUi.DisplayText(text);
+        }
+
         private TreeNode CreateNamedNode(string str)
         {
-            TreeNode tn = new TreeNode(str);
+            TreeNode tn = new TreeNode(QuestText(str));
             tn.Name = str;
             return tn;
         }
@@ -256,9 +261,9 @@ namespace WhereAreWe
             StringBuilder sb = new StringBuilder();
             if (m_bShowGiver && !String.IsNullOrWhiteSpace(quest.Giver))
                 sb.AppendFormat("{0}: ", quest.Giver);
-            sb.Append(quest.Name);
+            sb.Append(QuestText(quest.Name));
             if (m_bShowRewards && !String.IsNullOrWhiteSpace(quest.Reward))
-                sb.AppendFormat(" ({0})", quest.Reward);
+                sb.AppendFormat(" ({0})", QuestText(quest.Reward));
             TreeNode nodeNew = new TreeNode(sb.ToString());
             nodeNew.Tag = quest;
             TreeNode leaf = root;
@@ -383,7 +388,7 @@ namespace WhereAreWe
             foreach (TreeNode node in QuestNodesWithUnachievable)
             {
                 node.Nodes.Clear();
-                node.Text = node.Name;
+                node.Text = QuestText(node.Name);
                 node.Tag = new QuestNodeTag(0);
             }
 
@@ -551,7 +556,7 @@ namespace WhereAreWe
             if (tag == null)
                 return;
 
-            tn.Text = String.Format("{0} ({1})", tn.Name, tag.Count);
+            tn.Text = String.Format("{0} ({1})", QuestText(tn.Name), tag.Count);
         }
 
         private void SetUnknown()
@@ -576,13 +581,13 @@ namespace WhereAreWe
             if (loc.Active.State == QuestStatus.Basic.InvalidClass)
                 return null;     // Don't even show it in the list if we're not the right class
 
-            ListViewItem lvi = new ListViewItem(loc.Description);
+            ListViewItem lvi = new ListViewItem(QuestText(loc.Description));
             if (loc.Game == GameNames.None)
-                lvi.SubItems.Add("<invalid location>");
+                lvi.SubItems.Add(QuestText("<invalid location>"));
             else if (loc.HasLocation || loc.HasMap)
-                lvi.SubItems.Add(LocationString(loc));
+                lvi.SubItems.Add(QuestText(LocationString(loc)));
             else if (goal == AddGoalType.Quest)
-                lvi.SubItems.Add("(see quest)");
+                lvi.SubItems.Add(QuestText("(see quest)"));
             lvi.ImageIndex = iIcon;
 
             if (!UpdateInfo(lvi, loc))
@@ -623,7 +628,7 @@ namespace WhereAreWe
                     lvi.Font = new Font(lvInfo.Font, FontStyle.Italic);
                     colors.SetElement(lvi, ColoredUIElements.UnachievableQuestTask);
                     if (!String.IsNullOrWhiteSpace(loc.Active.Reason))
-                        lvi.ToolTipText = String.Format("Unachievable: {0}", loc.Active.Reason);
+                        lvi.ToolTipText = String.Format(QuestText("Unachievable: {0}"), QuestText(loc.Active.Reason));
                     break;
                 case QuestStatus.Basic.Invalid:
                     if (Properties.Settings.Default.HideInvalidQuestGoals)
@@ -678,8 +683,8 @@ namespace WhereAreWe
 
         private void AddInfo(AddGoalType goal, BasicQuest quest, bool bHighlightNearby = false)
         {
-            ListViewItem lvi = new ListViewItem(quest.Name);
-            lvi.SubItems.Add("(see quest)");
+            ListViewItem lvi = new ListViewItem(QuestText(quest.Name));
+            lvi.SubItems.Add(QuestText("(see quest)"));
             lvi.Tag = quest;
             if (quest.Status.Completed)
             {
@@ -756,9 +761,9 @@ namespace WhereAreWe
             lvInfo.EndUpdate();
 
             if (m_iHiddenInvalid > 0)
-                chDescription.Text = String.Format("Description ({0} hidden)", m_iHiddenInvalid);
+                chDescription.Text = String.Format(QuestText("Description ({0} hidden)"), m_iHiddenInvalid);
             else
-                chDescription.Text = "Description";
+                chDescription.Text = QuestText("Description");
 
             if (m_iLastListPos >= 0 && m_iLastListPos < lvInfo.Items.Count)
                 lvInfo.TopItem = lvInfo.Items[m_iLastListPos];
@@ -930,10 +935,8 @@ namespace WhereAreWe
             if (!Global.Cheats)
                 return;
 
-            if (lvInfo.FocusedItem == null)
-                return;
-
-            QuestLocation location = lvInfo.FocusedItem.Tag as QuestLocation;
+            var item = Extended.ScummVmBridge.QuestTargetForAction(lvInfo, Hacker, false);
+            QuestLocation location = item == null ? null : item.Tag as QuestLocation;
             if (location == null || location.MapIndex == -1)
                 return;
 
@@ -981,6 +984,9 @@ namespace WhereAreWe
 
         private void cmAllQuests_Opening(object sender, CancelEventArgs e)
         {
+            if (Extended.ScummVmBridge.CancelEmptyQuestMenu(tvQuests, e))
+                return;
+
             bool bSelected = tvQuests.SelectedNode != null;
             bool bEnableBits = (tvQuests.SelectedNode.Tag is BasicQuest &&
                 ((BasicQuest)tvQuests.SelectedNode.Tag).Bits != null &&
@@ -1059,10 +1065,8 @@ namespace WhereAreWe
             if (!Global.Cheats)
                 return;
 
-            if (lvInfo.FocusedItem == null)
-                return;
-
-            QuestLocation location = lvInfo.FocusedItem.Tag as QuestLocation;
+            var item = Extended.ScummVmBridge.QuestTargetForAction(lvInfo, Hacker, true);
+            QuestLocation location = item == null ? null : item.Tag as QuestLocation;
             if (location == null || location.MapIndex == -1)
                 return;
 
@@ -1093,10 +1097,8 @@ namespace WhereAreWe
             if (!Global.Cheats)
                 return;
 
-            if (lvInfo.FocusedItem == null)
-                return;
-
-            QuestLocation location = lvInfo.FocusedItem.Tag as QuestLocation;
+            var item = Extended.ScummVmBridge.QuestTargetForAction(lvInfo, Hacker, false);
+            QuestLocation location = item == null ? null : item.Tag as QuestLocation;
             if (location == null || location.MapIndex == -1)
                 return;
 
@@ -1147,7 +1149,14 @@ namespace WhereAreWe
             {
                 if (tnFlagged.Nodes.Count == 0)
                     return;
-                if (MessageBox.Show(String.Format("Do you want to remove the {0} from the list?", Global.Plural(tnFlagged.Nodes.Count, "flagged quest")), "Remove flagged quests?",
+                int count = tnFlagged.Nodes.Count;
+                bool german = Extended.GermanUi.IsGerman;
+                string message = german
+                    ? count == 1 ? "Die markierte Aufgabe aus der Liste entfernen?"
+                        : String.Format("Alle {0} markierten Aufgaben aus der Liste entfernen?", count)
+                    : count == 1 ? "Remove the flagged quest from the list?"
+                        : String.Format("Remove all {0} flagged quests from the list?", count);
+                if (MessageBox.Show(this, message, german ? "Aufgabenmarkierungen entfernen" : "Remove flagged quests",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
                 {
                     m_flaggedQuests.Clear();

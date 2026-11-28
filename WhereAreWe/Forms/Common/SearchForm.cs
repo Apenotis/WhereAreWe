@@ -12,6 +12,13 @@ namespace WhereAreWe
 {
     public partial class SearchForm : HackerBasedForm
     {
+
+        private static int IndexOfNoteText(string title, string query)
+        {
+            const StringComparison comparison = StringComparison.InvariantCultureIgnoreCase;
+            return Extended.GermanUi.IsGerman ? Extended.GermanUi.IndexOfMapNote(title, query, 0, comparison)
+                : title.IndexOf(query, 0, comparison);
+        }
         private int m_iSearchStart = 0;
         private MapBook m_book;
         private NoteSearchItem m_currentNote = null;
@@ -142,7 +149,7 @@ namespace WhereAreWe
                 return -1;
 
             if (lvNotes.Items.Count < 2)
-                return ((NoteSearchItem)lvNotes.Items[0].Tag).Note.Text.IndexOf(str, 0, StringComparison.InvariantCultureIgnoreCase) == -1 ? -1 : 0;
+                return IndexOfNoteText(((NoteSearchItem)lvNotes.Items[0].Tag).Note.Text, str) == -1 ? -1 : 0;
 
             int iTest = lvNotes.Items.Count;
             int iDelta = bReverse ? -1 : 1;
@@ -157,7 +164,7 @@ namespace WhereAreWe
             do
             {
                 NoteSearchItem item = lvNotes.Items[iSearch].Tag as NoteSearchItem;
-                if (item.Note.Text.IndexOf(str, 0, StringComparison.InvariantCultureIgnoreCase) != -1)
+                if (IndexOfNoteText(item.Note.Text, str) != -1)
                     return iSearch;
                 iSearch += iDelta;
                 if (iSearch < 0)
@@ -456,7 +463,7 @@ namespace WhereAreWe
             foreach (ListViewItem lvi in lvNotes.Items)
             {
                 NoteSearchItem item = lvi.Tag as NoteSearchItem;
-                if (item.Note.Text.IndexOf(str, 0, StringComparison.InvariantCultureIgnoreCase) != -1)
+                if (IndexOfNoteText(item.Note.Text, str) != -1)
                 {
                     Point pt = m_main.TranslateToGameMap(item.Note.Location, item.Sheet);
                     sb.AppendFormat("{0}\t{1}\r\n", m_main.GetLocationText(pt, item.Sheet.GameMapIndex, item.Sheet.Title), item.Note.Text.Replace("\r","").Replace("\n", ";"));

@@ -408,6 +408,7 @@ namespace WhereAreWe
 
         private void cmSelectedScript_Opening(object sender, CancelEventArgs e)
         {
+            Extended.ScummVmBridge.RestoreNativeScriptMenu(this);
             bool bAnySelected = lvSelectedScript.SelectedItems.Count > 0;
 
             miScriptCopy.Enabled = bAnySelected;
@@ -427,6 +428,7 @@ namespace WhereAreWe
             miScriptEdit.Enabled = Global.Cheats && bAnySelected && ScriptsEditable;
             miScriptReinterpret.Visible = Global.Debug;
             miScriptCopyCommandOffset.Visible = Global.Debug;
+            Extended.ScummVmBridge.ApplyNativeScriptMenu(this);
         }
 
         private void miScriptsGoToMap_Click(object sender, EventArgs e)
@@ -436,6 +438,9 @@ namespace WhereAreWe
 
         private void GoToSelectedMap()
         {
+            if (Extended.ScummVmBridge.NativeScriptDestinationAction(this, false))
+                return;
+
             if (lvSelectedScript.SelectedItems.Count < 1)
                 return;
 
@@ -452,6 +457,9 @@ namespace WhereAreWe
 
         private void miScriptsSetBeacon_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.NativeScriptDestinationAction(this, true))
+                return;
+
             if (Hacker == null)
                 return;
 
@@ -493,6 +501,7 @@ namespace WhereAreWe
 
         private void cmAllScripts_Opening(object sender, CancelEventArgs e)
         {
+            Extended.ScummVmBridge.RestoreNativeScriptMenu(this);
             bool bAnySelected = lvScripts.SelectedItems.Count > 0;
 
             miSelectedScriptTeleport.Enabled = Global.Cheats;
@@ -516,10 +525,14 @@ namespace WhereAreWe
                     break;
             }
             miAllScriptsReinterpret.Visible = Global.Debug;
+            Extended.ScummVmBridge.ApplyNativeScriptMenu(this);
         }
 
         private void miSelectedScriptTeleport_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.NativeScriptTeleport(this, false))
+                return;
+
             if (Hacker == null)
                 return;
 
@@ -621,6 +634,9 @@ namespace WhereAreWe
 
         private void EditScript()
         {
+            if (Extended.ScummVmBridge.EditNativeScript(this))
+                return;
+
             if (Hacker == null)
                 return;
 
@@ -652,6 +668,9 @@ namespace WhereAreWe
 
         private void miAllScriptsTeleport_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.NativeScriptTeleport(this, true))
+                return;
+
             if (Hacker == null)
                 return;
 

@@ -93,12 +93,12 @@ namespace WhereAreWe
             else
                 strNum = String.Format("{0}-{1}", spell.Level, spell.Number);
             ListViewItem lvi = new ListViewItem(strNum);
-            lvi.SubItems.Add(spell.ExtendedName);
-            lvi.SubItems.Add(spell.Cost.ToString());
-            lvi.SubItems.Add(spell.WhenString);
-            lvi.SubItems.Add(spell.TargetString);
-            lvi.SubItems.Add(spell.DurationString);
-            lvi.SubItems.Add(spell.ShortDescription);
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.ExtendedName));
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.Cost.ToString()));
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.WhenString));
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.TargetString));
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.DurationString));
+            lvi.SubItems.Add(Extended.GermanUi.DisplayText(spell.ShortDescription));
             bool bCastable = true;
             if (m_character != null && !m_character.KnowsSpell(spell))
             {
@@ -113,6 +113,8 @@ namespace WhereAreWe
                 lvi.ToolTipText = strDescription;
             else
                 lvi.ToolTipText = String.Format("Learned: {0}\n{1}", spell.Learned, strDescription);
+            if (Extended.GermanUi.IsGerman)
+                Extended.GermanUi.SetSpellToolTipText(lvi, lvi.ToolTipText);
             return lvi;
         }
     }

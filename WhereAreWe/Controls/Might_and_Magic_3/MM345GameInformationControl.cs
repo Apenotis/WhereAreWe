@@ -54,6 +54,9 @@ namespace WhereAreWe
 
         public override void UpdateUI(GameInfo info, bool bForce)
         {
+            if (Extended.ScummVmBridge.UpdateNativeGameInfoView(this, info, bForce))
+                return;
+
             if (!(info is MM345GameInfo))
                 return;
 

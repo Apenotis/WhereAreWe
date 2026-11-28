@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhereAreWe for World of Xeen</title>
+<style>
+body { font: 1rem/1.6 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+code { overflow-wrap: anywhere; }
+</style>
+<main>
+<h1>WhereAreWe for World of Xeen</h1>
+<p>The adapter has been tested with the German DOS edition of World of Xeen in official ScummVM 2026.4.0 x64.</p>
+<h2>Connect to the game</h2>
+<ol>
+  <li>Open <code>WhereAreWe.exe</code>. On first launch, choose <strong>World of Xeen</strong>, then choose <strong>ScummVM</strong> as the emulator.</li>
+  <li>Start World of Xeen in ScummVM, confirm its compatibility warning if shown, and load a saved game. WhereAreWe connects automatically.</li>
+  <li>Check <strong>Help → ScummVM → Connection status</strong> if the map does not follow your party.</li>
+</ol>
+<p>Use <strong>Game → Switch game profile…</strong> to change the game or emulator later. English Xeen has been tested in DOSBox with and without voice. The tested German DOSBox edition supports party information and mapping. You can edit whether an individual tile counts as explored. ScummVM supports the tested German and English editions.</p>
+<h2>Choose the interface language</h2>
+<p>Use <strong>Help → Auf Deutsch wechseln</strong>. WhereAreWe restarts in the chosen language. If a map book has pending edits, you can save them or cancel the switch.</p>
+<h2>Use the map and travel mirror</h2>
+<p>The map can resize automatically with the mapper window. To see only explored areas, enable the option to hide unvisited squares. Resetting visited squares turns off the import of existing exploration data from ScummVM.</p>
+<p>At an in-game travel mirror, choose a destination and select <strong>Travel</strong>. If asked for the game folder, use <strong>Help → ScummVM → Choose Xeen game folder</strong> and select the folder containing <code>XEEN.CC</code> and <code>DARK.CC</code>.</p>
+<p>Destination words follow the game language. Automatic input is supported with the verified English and German GOG game archives. Select the matching folder while that edition is running. WhereAreWe remembers a separate folder for each game language. For other editions, enter the destination in ScummVM.</p>
+<h2 id="coverage">Tested features</h2>
+<p>Live tests in the German ScummVM game covered maps, bank transactions, buying, selling, repairs and identification, party and character editing, active effects, monster stats, scripts, and the character creation dice assistant. Live tests in the English game confirmed the Light spell and travel to three mirror destinations. The <a href="Changes.en.html">fork changelog</a> records the supported emulator versions and DOSBox editions.</p>
+<p>The <a href="Funktionen.de.html" lang="de">German feature inventory</a> includes the detailed historical checks for the earlier Extended version.</p>
+<h2>Optional World of Xeen map backgrounds</h2>
+<p>The GOG bonus archive <code>mm_4_5_maps.zip</code> contains PDFs for both surface maps. Extract the embedded JPEG from each PDF and save it as <code>Might_and_Magic-4-Surface_Map.jpg</code> or <code>Might_and_Magic-5-Surface_Map.jpg</code>, respectively. Place both files next to <code>WhereAreWe.exe</code> for the built-in map book, or next to your saved map book.</p>
+<p><a href="Hilfe.de.html" lang="de">Deutsche Hilfe</a></p>
+</main>
+</html>

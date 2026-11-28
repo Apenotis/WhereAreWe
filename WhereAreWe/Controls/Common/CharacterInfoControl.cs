@@ -124,6 +124,11 @@ namespace WhereAreWe
                     iBox = ((Wiz4Character)m_char).Inventory.Items.Count(i => i.MemoryIndex > 7);
                 lvBackpack.Columns[0].Text = GetItemCounts(lvBackpack).GetHeaderString("Backpack", iBox, "in Black Box");
                 lvEquipped.Columns[0].Text = GetItemCounts(lvEquipped).GetHeaderString("Equipped");
+                if (m_char is MM45Character)
+                {
+                    lvBackpack.Columns[0].Text = Extended.GermanUi.DisplayText(lvBackpack.Columns[0].Text);
+                    lvEquipped.Columns[0].Text = Extended.GermanUi.DisplayText(lvEquipped.Columns[0].Text);
+                }
             }
         }
 
@@ -227,6 +232,11 @@ namespace WhereAreWe
                     lv.Items[index].ToolTipText = Global.UnidentifiedItemTip;
                 else
                     lv.Items[index].ToolTipText = item.MultiLineDescription;
+                if (m_char is MM45Character)
+                {
+                    lv.Items[index].Text = Extended.GermanUi.DisplayText(strDesc);
+                    lv.Items[index].ToolTipText = Extended.GermanUi.DisplayText(lv.Items[index].ToolTipText);
+                }
                 lv.Items[index].Tag = new InventoryItemTag(item, item.MemoryIndex, item.DisplayIndex, strDesc);
             }
         }

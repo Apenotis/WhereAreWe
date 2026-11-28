@@ -997,9 +997,23 @@ namespace WhereAreWe
 
         private void btnResetVisited_Click(object sender, EventArgs e)
         {
-            if (MessageBox.Show("This will reset the \"visited\" status for ALL squares in this map book and cannot be undone.  Are you sure you wish to do this?",
-                "Reset all?", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes)
+            bool native = Properties.Settings.Default.UsesScummVm;
+            bool german = Extended.GermanUi.IsGerman;
+            string message = german
+                ? "Alle Besuchsmarkierungen in diesem Kartenbuch zurücksetzen? Dies kann nicht rückgängig gemacht werden."
+                : "Reset all visited markers in this map book? This cannot be undone.";
+            if (native)
+                message += german
+                    ? "\r\n\r\nDer Import der Spielkartografie wird ausgeschaltet. Die Erkundungsdaten in ScummVM bleiben erhalten."
+                    : "\r\n\r\nThis turns off importing in-game cartography. Exploration data in ScummVM is kept.";
+
+            if (MessageBox.Show(this, message, german ? "Besuchsmarkierungen zurücksetzen" : "Reset visited markers",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            {
                 m_bResetAllVisited = true;
+                if (Properties.Settings.Default.UsesScummVm)
+                    cbUseInGameCartography.Checked = false;
+            }
         }
 
         private void cbHideUnvisited_CheckedChanged(object sender, EventArgs e)
@@ -1062,6 +1076,7 @@ namespace WhereAreWe
             nudSeenSquareOpacity.Enabled = cbShowGridLines.Checked;
             nudShowGridLinesAboveZoom.Enabled = cbShowGridLines.Checked;
             nudSkipIntroTimingTweak.Enabled = cbSkipIntroductions.Checked;
+            Extended.ScummVmBridge.ApplyOptions(this);
         }
 
         private void cbEnableMemoryWrite_CheckedChanged(object sender, EventArgs e)
@@ -1713,6 +1728,18 @@ namespace WhereAreWe
         public static void ImportSettingsFile(string strFile)
         {
             Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal);
+            var sourceMap = new ExeConfigurationFileMap
+            {
+                ExeConfigFilename = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile,
+                RoamingUserConfigFilename = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoaming).FilePath,
+                LocalUserConfigFilename = Path.GetFullPath(strFile)
+            };
+            var source = ConfigurationManager.OpenMappedExeConfiguration(sourceMap, ConfigurationUserLevel.PerUserRoamingAndLocal);
+            var section = source.GetSection("userSettings/WhereAreWe.Properties.Settings") as ClientSettingsSection;
+            if (section == null || !section.ElementInformation.IsPresent)
+                throw new ConfigurationErrorsException("The file does not contain WhereAreWe user settings.");
+
+            Directory.CreateDirectory(Path.GetDirectoryName(config.FilePath));
             File.Copy(strFile, config.FilePath, true);
             Properties.Settings.Default.Reload();
         }
@@ -1749,12 +1776,14 @@ namespace WhereAreWe
             sfd.FileName = "WhereAreWe_Settings.xml";
             if (sfd.ShowDialog() == DialogResult.OK)
             {
-                UpdateFromUI();
                 bool bRetry = true;
                 while (bRetry)
                 {
                     try
                     {
+                        if (!UpdateFromUI())
+                            return;
+
                         Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal);
                         File.Copy(config.FilePath, sfd.FileName, true);
                         bRetry = false;

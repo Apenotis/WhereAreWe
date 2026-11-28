@@ -606,7 +606,8 @@ namespace WhereAreWe
                 strCaption = String.Format("{0} ({1}){2}", spell.Name, Spell.TypeString(spell.Type), strCast);
             else
                 strCaption = String.Format("{0}{1}-{2} ({3}){4}", Spell.TypeString(spell.Type)[0], spell.Level, spell.Number, spell.Name, strCast);
-            ViewInfoForm.ShowCentered(tcSpells, spell.MultiLineDescription, strCaption);
+            ViewInfoForm.ShowCentered(tcSpells, Extended.GermanUi.DisplayText(spell.MultiLineDescription),
+                Extended.GermanUi.DisplayText(strCaption));
         }
 
         private void lvDruidSpells_DoubleClick(object sender, EventArgs e)
@@ -647,13 +648,17 @@ namespace WhereAreWe
 
         private void miCtxSendSpellKeys_Click(object sender, EventArgs e)
         {
-            SendSpellKeys(GetSelectedSpell());
+            if (!Extended.ScummVmBridge.HandleNativeSpellPreselection(this))
+                SendSpellKeys(GetSelectedSpell());
         }
 
         private bool SendSpellKeys(SpellTag spellTag)
         {
             if (spellTag == null || spellTag.Spell == null || Hacker == null || !Hacker.IsValid)
                 return false;
+
+            if (Extended.ScummVmBridge.IsScumm(Hacker))
+                return Extended.ScummVmBridge.SendNativeSpellKeys(this, spellTag);
 
             Keys[] keys = spellTag.Spell.GetKeys(m_character);
             if (keys == null)
@@ -792,6 +797,8 @@ namespace WhereAreWe
             miCtxSendSpellKeys.Visible = bSelected;
             miCtxViewSpellInfo.Visible = bSelected;
             miCtxFilterUncastable.Checked = m_bFilterUncastable;
+            Extended.ScummVmBridge.ApplyNativeSpellInputMenu(this);
+            miCtxFavorites.Text = Extended.GermanUi.DisplayText(miCtxFavorites.Text);
         }
 
         private void miCtxRemoveAllFavorites_Click(object sender, EventArgs e)

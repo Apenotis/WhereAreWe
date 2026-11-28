@@ -391,6 +391,8 @@
       <DependentUpon>EditMapSection.cs</DependentUpon>
     </Compile>
     <Compile Include="Games.cs" />
+    <Compile Include="Extensions\*.cs" />
+    <Compile Include="Forms\Common\GameProfileForm.cs" />
     <Compile Include="GameGlobals.cs" />
     <Compile Include="Games\Might_and_Magic\MMMaps.cs" />
     <Compile Include="TypeConverterClasses.cs" />
@@ -1413,8 +1415,8 @@
     <Content Include="Resources\Common\UnicodeSymbols.txt" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <PropertyGroup>
-    <PreBuildEvent>cd $(ProjectDir)\Resources
+  <PropertyGroup Condition="'$(RebuildMapArchives)' == 'true'">
+    <PreBuildEvent>cd /d "$(ProjectDir)Resources"
 GZipWAWFiles.bat</PreBuildEvent>
   </PropertyGroup>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
@@ -1424,4 +1426,34 @@ GZipWAWFiles.bat</PreBuildEvent>
   <Target Name="AfterBuild">
   </Target>
   -->
+  <ItemGroup>
+    <Content Include="Extensions\Deutsch.catalog">
+      <TargetPath>Deutsch.catalog</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Deutsch.fragments">
+      <TargetPath>Deutsch.fragments</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Aenderungen.de.html">
+      <TargetPath>Aenderungen.de.html</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Changes.en.html">
+      <TargetPath>Changes.en.html</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Hilfe.de.html">
+      <TargetPath>Hilfe.de.html</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Help.en.html">
+      <TargetPath>Help.en.html</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Extensions\Funktionen.de.html">
+      <TargetPath>Funktionen.de.html</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>

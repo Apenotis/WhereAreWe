@@ -827,7 +827,7 @@ namespace WhereAreWe.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("%TEMP%\\WhereAreWe-autosave.waw")]
+        [global::System.Configuration.DefaultSettingValueAttribute("%TEMP%\\WhereAreWe-Fork-autosave.waw")]
         public string AutoSaveFile {
             get {
                 return ((string)(this["AutoSaveFile"]));
@@ -1090,7 +1090,7 @@ namespace WhereAreWe.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
         public bool QuickScanDOSBox {
             get {
                 return ((bool)(this["QuickScanDOSBox"]));

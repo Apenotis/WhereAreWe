@@ -771,6 +771,9 @@ namespace WhereAreWe
 
         public static bool ReadProcessMemory(IntPtr hProcess, ulong lpBaseAddress, [In, Out] byte[] buffer, ulong size, out long lpNumberOfBytesRead)
         {
+            if (Extended.ScummVmBridge.IsBridgeHandle(hProcess))
+                return Extended.ScummVmBridge.ReadVirtual(hProcess, lpBaseAddress, buffer, size, out lpNumberOfBytesRead);
+
             if (Environment.Is64BitProcess)
                 return ReadProcessMemory64(hProcess, new UIntPtr(lpBaseAddress), buffer, new UIntPtr(size), out lpNumberOfBytesRead);
 
@@ -794,6 +797,9 @@ namespace WhereAreWe
 
         public static bool WriteProcessMemory(IntPtr hProcess, ulong lpBaseAddress, [In, Out] byte[] buffer, ulong size, out long lpNumberOfBytesWritten)
         {
+            if (Extended.ScummVmBridge.IsBridgeHandle(hProcess))
+                return Extended.ScummVmBridge.WriteVirtual(hProcess, lpBaseAddress, buffer, size, out lpNumberOfBytesWritten);
+
             if (Environment.Is64BitProcess)
                 return WriteProcessMemory64(hProcess, new UIntPtr(lpBaseAddress), buffer, new UIntPtr(size), out lpNumberOfBytesWritten);
 

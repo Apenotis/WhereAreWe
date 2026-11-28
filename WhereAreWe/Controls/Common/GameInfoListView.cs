@@ -121,7 +121,7 @@ namespace WhereAreWe
 
             GameInfoItem tag = FocusedItem.Tag as GameInfoItem;
 
-            if (tag.Style != GameInfoItem.ShowStyle.Editable)
+            if (!m_main.Hacker.CanEditGameInfoItem(tag))
                 return;
 
             AttributeEditForm formAttr = new AttributeEditForm();
@@ -261,7 +261,8 @@ namespace WhereAreWe
 
         private void cmEdit_Opening(object sender, CancelEventArgs e)
         {
-            if (SelectedItems.Count > 0 && ((GameInfoItem)SelectedItems[0].Tag).Style != GameInfoItem.ShowStyle.Editable)
+            if (m_main == null || m_main.Hacker == null ||
+                (SelectedItems.Count > 0 && !m_main.Hacker.CanEditGameInfoItem(SelectedItems[0].Tag as GameInfoItem)))
             {
                 e.Cancel = true;
                 return;
@@ -287,6 +288,8 @@ namespace WhereAreWe
             }
             else
                 miInfoEdit.Enabled = false;
+
+            Extended.ScummVmBridge.ApplyNativeInfoMenu(this);
         }
 
         protected override void OnSizeChanged(EventArgs e)

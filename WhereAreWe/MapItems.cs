@@ -1169,10 +1169,9 @@ namespace WhereAreWe
                 m_strLastFile = value;
                 try
                 {
-                    string strDir = value;
-                    if (value.StartsWith(":"))
-                        strDir = System.Reflection.Assembly.GetEntryAssembly().GetName().CodeBase;
-                    strDir = Path.GetDirectoryName(strDir);
+                    string strDir = value.StartsWith(":")
+                        ? AppDomain.CurrentDomain.BaseDirectory
+                        : Path.GetDirectoryName(value);
                     foreach (MapSheet sheet in Sheets)
                         sheet.DefaultDirectory = strDir;
                 }

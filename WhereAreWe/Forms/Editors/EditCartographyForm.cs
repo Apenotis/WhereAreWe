@@ -203,8 +203,12 @@ namespace WhereAreWe
 
             if (!Hacker.CartographyEditableGlobally)
             {
+                if (rbClearAll.Checked || rbFillAll.Checked)
+                    rbClearCurrent.Checked = true;
                 rbClearAll.Visible = false;
                 rbFillAll.Visible = false;
+                splitContainer1.Panel2Collapsed = true;
+                Height = m_iHeightZeroFiles;
             }
 
             CheckEnabled();

@@ -71,6 +71,7 @@ namespace WhereAreWe
 
         public void UpdateUI()
         {
+            Extended.ScummVmBridge.PrepareNativeMonsterEditor(this);
             int iIndex;
 
             m_bUpdatingUI = true;
@@ -168,6 +169,7 @@ namespace WhereAreWe
             rbHypnotized.Checked = m_monster.Condition == BasicConditionFlags.Hypnotized;
             rbGood.Checked = m_monster.Condition == BasicConditionFlags.Good;
 
+            Extended.ScummVmBridge.FinishNativeMonsterEditor(this);
             m_bUpdatingUI = false;
         }
 
@@ -273,6 +275,9 @@ namespace WhereAreWe
 
         private void btnOK_Click(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.BlockInvalidNativeMonsterPlacement(this))
+                return;
+
             UpdateFromUI();
             DialogResult = DialogResult.OK;
             Close();
@@ -294,6 +299,9 @@ namespace WhereAreWe
 
         private void tbSearch_TextChanged(object sender, EventArgs e)
         {
+            if (Extended.ScummVmBridge.IsNativeMonsterEditor(this))
+                return;
+
             int iIndex = 0;
             while (iIndex < comboIndex.Items.Count)
             {
@@ -313,11 +321,17 @@ namespace WhereAreWe
 
         private void FindNext()
         {
+            if (Extended.ScummVmBridge.IsNativeMonsterEditor(this))
+                return;
+
             Global.FindNext(comboIndex, tbSearch.Text);
         }
 
         private void FindPrevious()
         {
+            if (Extended.ScummVmBridge.IsNativeMonsterEditor(this))
+                return;
+
             Global.FindNext(comboIndex, tbSearch.Text, false);
         }
 
@@ -337,6 +351,12 @@ namespace WhereAreWe
 
         private void llResetDefault_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
+            if (Extended.ScummVmBridge.IsNativeMonsterEditor(this))
+            {
+                Extended.ScummVmBridge.ResetNativeMonsterEditor(this);
+                return;
+            }
+
             if (Global.Debug && NativeMethods.IsControlDown())
             {
                 MM345Monster monsterTemp = GetMonsterFromUI();

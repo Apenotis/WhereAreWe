@@ -6886,6 +6886,9 @@ namespace WhereAreWe
 
         public bool WriteBytes(uint offset, byte[] bytes)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return false;
+
             if (m_file == null)
                 return false;
 
@@ -8111,10 +8114,30 @@ namespace WhereAreWe
             m_iCropSize += bmpCrop.Width * bmpCrop.Height;
         }
 
+        internal static string ResolveBitmapFile(string strFile, string strDefaultDirectory)
+        {
+            if (File.Exists(strFile))
+                return Path.GetFullPath(strFile);
+            if (String.IsNullOrWhiteSpace(strFile) || !Directory.Exists(strDefaultDirectory))
+                return null;
+            try
+            {
+                string candidate = Path.Combine(strDefaultDirectory, strFile);
+                if (!File.Exists(candidate))
+                    candidate = Path.Combine(strDefaultDirectory, Path.GetFileName(strFile));
+                return File.Exists(candidate) ? Path.GetFullPath(candidate) : null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
         public Bitmap GetFullImage(string strFile, string strDefaultDirectory = null)
         {
-            if (!File.Exists(strFile) && Directory.Exists(strDefaultDirectory))
-                strFile = Path.Combine(strDefaultDirectory, strFile);
+            strFile = ResolveBitmapFile(strFile, strDefaultDirectory);
+            if (strFile == null)
+                return null;
 
             if (!m_dictFull.ContainsKey(strFile))
             {
@@ -8134,11 +8157,11 @@ namespace WhereAreWe
 
         public Bitmap GetCrop(string strFile, Rectangle rcCrop, string strDefaultDirectory = null)
         {
-            ImageCrop ic = new ImageCrop(strFile, rcCrop);
+            ImageCrop ic = new ImageCrop(strDefaultDirectory + "|" + strFile, rcCrop);
             if (m_dictCrops.ContainsKey(ic))
                 return m_dictCrops[ic].Bitmap;
             Bitmap bmp = GetFullImage(strFile, strDefaultDirectory);
-            if (bmp == null || rcCrop.Left < 0 || rcCrop.Top < 0 || rcCrop.Right >= bmp.Width || rcCrop.Bottom >= bmp.Height)
+            if (bmp == null || rcCrop.Width <= 0 || rcCrop.Height <= 0 || rcCrop.Left < 0 || rcCrop.Top < 0 || rcCrop.Right > bmp.Width || rcCrop.Bottom > bmp.Height)
                 return null;
             Bitmap bmpCrop = new Bitmap(rcCrop.Width, rcCrop.Height);
             using (Graphics g = Graphics.FromImage(bmpCrop))
@@ -8152,7 +8175,7 @@ namespace WhereAreWe
 
         public Bitmap GetSubCrop(string strFile, Rectangle rcCrop, Rectangle rcSubCrop, string strDefaultDirectory = null)
         {
-            ImageCrop ic = new ImageCrop(strFile, new Rectangle(rcCrop.X + rcSubCrop.X, rcCrop.Y + rcSubCrop.Y, rcSubCrop.Width, rcSubCrop.Height));
+            ImageCrop ic = new ImageCrop(strDefaultDirectory + "|" + strFile, new Rectangle(rcCrop.X + rcSubCrop.X, rcCrop.Y + rcSubCrop.Y, rcSubCrop.Width, rcSubCrop.Height));
             if (m_dictCrops.ContainsKey(ic))
                 return m_dictCrops[ic].Bitmap;
             Bitmap bmpCrop = GetCrop(strFile, rcCrop, strDefaultDirectory);

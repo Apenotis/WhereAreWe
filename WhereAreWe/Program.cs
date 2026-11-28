@@ -34,7 +34,82 @@ namespace WhereAreWe
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            string language = Properties.Settings.Default.InterfaceLanguage;
+            if (language == "de" || language == "en")
+                System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            using (var main = new MainForm())
+            {
+                Application.Run(main);
+                if (main.LanguageAfterRestart != null)
+                    Application.Restart();
+            }
+        }
+    }
+}
+
+namespace WhereAreWe.Properties
+{
+    internal sealed partial class Settings
+    {
+        internal bool TrySaveInterfaceLanguage(string language)
+        {
+            string previousLanguage = InterfaceLanguage;
+            InterfaceLanguage = language;
+            try
+            {
+                Save();
+                return true;
+            }
+            catch (ConfigurationErrorsException)
+            {
+                InterfaceLanguage = previousLanguage;
+                return false;
+            }
+        }
+
+        [UserScopedSetting]
+        [DefaultSettingValue("")]
+        public string XeenDataDirectory
+        {
+            get { return (string)this[nameof(XeenDataDirectory)]; }
+            set { this[nameof(XeenDataDirectory)] = value; }
+        }
+
+        [UserScopedSetting]
+        [DefaultSettingValue("")]
+        public string XeenEnglishDataDirectory
+        {
+            get { return (string)this[nameof(XeenEnglishDataDirectory)]; }
+            set { this[nameof(XeenEnglishDataDirectory)] = value; }
+        }
+
+        internal bool UsesScummVm
+        {
+            get { return Environment.Is64BitProcess && Game == GameNames.MightAndMagic45 && XeenEmulator == "ScummVM"; }
+        }
+
+        [UserScopedSetting]
+        [DefaultSettingValue("DOSBox")]
+        public string XeenEmulator
+        {
+            get { return (string)this[nameof(XeenEmulator)]; }
+            set { this[nameof(XeenEmulator)] = value; }
+        }
+
+        [UserScopedSetting]
+        [DefaultSettingValue("True")]
+        public bool ScummVmAutoFitMap
+        {
+            get { return (bool)this[nameof(ScummVmAutoFitMap)]; }
+            set { this[nameof(ScummVmAutoFitMap)] = value; }
+        }
+
+        [UserScopedSetting]
+        [DefaultSettingValue("")]
+        public string InterfaceLanguage
+        {
+            get { return (string)this[nameof(InterfaceLanguage)]; }
+            set { this[nameof(InterfaceLanguage)] = value; }
         }
     }
 }

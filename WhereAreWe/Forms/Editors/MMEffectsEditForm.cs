@@ -45,6 +45,9 @@ namespace WhereAreWe
 
         public void UpdateFromUI()
         {
+            if (Extended.ScummVmBridge.NativeEffectChoices(this))
+                return;
+
             MMEffectTag.UpdateEffects(m_effects);
 
             foreach (ListViewItem lvi in lvEffects.Items)

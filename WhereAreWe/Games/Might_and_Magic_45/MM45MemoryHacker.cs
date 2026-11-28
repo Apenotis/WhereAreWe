@@ -1816,6 +1816,133 @@ namespace WhereAreWe
         public override bool SeparateInventoryTypes { get { return true; } }
         public override bool AlternateGameVersion { get { return IsVoiceVersion(); } }
 
+        private static readonly byte[] GermanOpeningMarker =
+            Encoding.ASCII.GetBytes("Ich habe das Spiel in Schlo@blick gespeichert.");
+        private static readonly byte[] GermanGameMarker =
+            Encoding.ASCII.GetBytes("Spielmodus w&hlen\0maze.nam");
+        private static readonly MM45NonVoiceMemory DosReferenceLayout = new MM45NonVoiceMemory();
+        private int m_germanDosShift;
+        private int m_germanDosProcessId;
+
+        private bool HasDosLayoutMarker(int offset, byte[] marker)
+        {
+            byte[] actual = new byte[marker.Length];
+            return ReadDirect(m_offsetFoundBlock + (long)offset, actual) && Global.Compare(actual, marker);
+        }
+
+        protected override bool AcceptDosMemoryLayout()
+        {
+            int processId = m_processGame == null ? 0 : m_processGame.Id;
+            if (HasDosLayoutMarker(114117, GermanOpeningMarker))
+            {
+                m_germanDosProcessId = processId;
+                return false;
+            }
+
+            // The common signature moves by 61 bytes as the German game overlay loads.
+            if (HasDosLayoutMarker(315808, GermanGameMarker))
+                m_germanDosShift = 329;
+            else if (HasDosLayoutMarker(315869, GermanGameMarker))
+                m_germanDosShift = 390;
+            else
+            {
+                if (processId != 0 && processId == m_germanDosProcessId)
+                    return false;
+                m_germanDosShift = 0;
+                m_germanDosProcessId = 0;
+                return true;
+            }
+
+            m_germanDosProcessId = processId;
+            return true;
+        }
+
+        protected override bool CanWriteGameMemory { get { return m_germanDosShift == 0; } }
+
+        protected override bool TranslateWriteOffset(ref long offset, ulong length)
+        {
+            int shift = m_germanDosShift;
+            if (shift == 0)
+                return true;
+
+            if (!m_bInitSuccess || !HasDosLayoutMarker(315479 + shift, GermanGameMarker))
+                return false;
+
+            var layout = DosReferenceLayout;
+            bool cartography = (length == 1 || length == 32) &&
+                (WithinDosRange(offset, length, layout.MapCartography1, 32)
+                || WithinDosRange(offset, length, layout.MapCartography2, 32)
+                || WithinDosRange(offset, length, layout.MapCartography3, 32)
+                || WithinDosRange(offset, length, layout.MapCartography4, 32));
+            if (!cartography && !IsDosPartySuppliesField(offset, length) && !IsDosActiveCharacterWrite(offset, length))
+                return false;
+
+            offset += shift;
+            return true;
+        }
+
+        private static bool IsDosPartySuppliesField(long offset, ulong length)
+        {
+            var layout = DosReferenceLayout;
+            return (length == 2 && offset == layout.PartyFood)
+                || (length == 4 && (offset == layout.PartyGold || offset == layout.PartyGems
+                    || offset == layout.BankGold || offset == layout.BankGems));
+        }
+
+        private bool IsDosActiveCharacterWrite(long offset, ulong length)
+        {
+            long relative = offset - DosReferenceLayout.PartyInfo;
+            const int rowSize = MM45Character.SizeInBytes;
+            if (relative < 0 || relative >= 6 * rowSize)
+                return false;
+
+            long field = relative % rowSize;
+            bool supportedField = (field == 0 && length == rowSize)
+                || (field == MM45.Offsets.Inventory && length == (ulong)MM45.Offsets.InventoryLength)
+                || (field == MM45.Offsets.Condition && length == (ulong)MM45.Offsets.ConditionLength)
+                || (field == MM45.Offsets.Awards && length == (ulong)MM45.Offsets.AwardsLength)
+                || (length == 2 && (field == MM45.Offsets.CurrentHP || field == MM45.Offsets.CurrentSP))
+                || (length == 1 && field == MM45.Offsets.ReadySpell);
+            return supportedField && relative / rowSize < GetNumChars();
+        }
+
+        public override bool CanEditGameInfoItem(GameInfoItem item)
+        {
+            if (!base.CanEditGameInfoItem(item))
+                return false;
+            if (m_germanDosShift == 0)
+                return true;
+            if (item.Offsets == null || item.Offsets.Length != 1 || item.Mask != 0)
+                return false;
+
+            if (item.Type == DataType.UInt16)
+                return IsDosPartySuppliesField(item.Offsets.First, 2);
+            return item.Type == DataType.UInt32 && IsDosPartySuppliesField(item.Offsets.First, 4);
+        }
+
+        protected override bool TranslateReadOffset(ref long offset, ulong length)
+        {
+            if (m_germanDosShift == 0)
+                return true;
+
+            var layout = DosReferenceLayout;
+            if (!WithinDosRange(offset, length, layout.PartyInfo, 6 * MM45Character.SizeInBytes + 1)
+                && !WithinDosRange(offset, length, layout.PartyBytes, MM45PartyBytes.Size)
+                && !WithinDosRange(offset, length, layout.MapAppearance1, 3 * 892)
+                && !WithinDosRange(offset, length, layout.MapAppearance4, 892)
+                && !WithinDosRange(offset, length, layout.GameState1, 2)
+                && !WithinDosRange(offset, length, layout.WorldSide3, 1))
+                return false;
+
+            offset += m_germanDosShift;
+            return true;
+        }
+
+        private static bool WithinDosRange(long offset, ulong length, int start, int size)
+        {
+            return offset >= start && offset <= start + size && length <= (ulong)(start + size - offset);
+        }
+
         public override string RosterPath
         {
             get
@@ -1852,6 +1979,13 @@ namespace WhereAreWe
         {
             Memory = IsVoiceVersion() ? (MM45Memory) new MM45VoiceMemory() : (MM45Memory) new MM45NonVoiceMemory();
 
+            if (m_germanDosShift != 0)
+            {
+                m_gsCurrent = null;
+                base.OnReinitialized(e);
+                return;
+            }
+
             MM45Side side = GetMonsterSide();
 
             if (side == MM45Side.Clouds)
@@ -1878,6 +2012,9 @@ namespace WhereAreWe
 
         public override int GetLightDistance(Point ptLocation)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.NativeLightDistance(this);
+
             if (ReadUInt16(Memory.PartyBytes + MM45PartyBytes.OffsetLight) > 0)
                 return 5;
             if (((MM45MapFlags) ReadUInt32(Memory.MapFlags1 + MM45MapBytes.OffsetFlags)).HasFlag(MM45MapFlags.Dark))
@@ -1887,6 +2024,9 @@ namespace WhereAreWe
 
         private MM45PartyInfo ReadMM45PartyInfo()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MM45PartyInfo)Extended.ScummVmBridge.PartyInfo(this);
+
             if (!IsValid)
                 return null;
 
@@ -1907,6 +2047,8 @@ namespace WhereAreWe
             if (numChars > 0)
             {
                 bytes = ReadOffset(Memory.PartyInfo, MM45Character.SizeInBytes * numChars + 1);
+                if (bytes == null)
+                    return null;
                 bytes[bytes.Length - 1] = (byte)GetBlessValue();
             }
 
@@ -2299,7 +2441,7 @@ namespace WhereAreWe
             if (!IsValid)
                 return false;
 
-            return WriteOffset(Memory.PartyInfo + (iAddress * MM45Character.SizeInBytes), bytes);
+            return WriteOffset(Memory.PartyInfo + (long)iAddress * MM45Character.SizeInBytes, bytes);
         }
 
         public override int MaxBackpackSize { get { return 36; } }
@@ -2413,13 +2555,16 @@ namespace WhereAreWe
 
         public override SetBackpackResult SetBackpack(int iCharAddress, List<Item> items, bool bRemoveEquipped = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (SetBackpackResult)Extended.ScummVmBridge.SetBackpackNative(this, iCharAddress, items, bRemoveEquipped);
+
             if (!IsValid)
                 return SetBackpackResult.InvalidHacker;
 
-            if (iCharAddress < 0)
+            if (iCharAddress < 0 || (m_germanDosShift != 0 && iCharAddress >= GetNumChars()))
                 return SetBackpackResult.InvalidPosition;
 
-            long iAddress = Memory.PartyInfo + (iCharAddress * MM45Character.SizeInBytes);
+            long iAddress = Memory.PartyInfo + (long)iCharAddress * MM45Character.SizeInBytes;
 
             List<Item> equipped = bRemoveEquipped ? new List<Item>() : GetEquippedItems(iCharAddress);
 
@@ -2427,9 +2572,8 @@ namespace WhereAreWe
             if (!bpBytes.Add(items))
                 return SetBackpackResult.InsufficientSpace;
 
-            WriteOffset(iAddress + MM45.Offsets.Inventory, bpBytes.GetBytes());
-
-            return SetBackpackResult.Success;
+            return WriteOffset(iAddress + MM45.Offsets.Inventory, bpBytes.GetBytes())
+                ? SetBackpackResult.Success : SetBackpackResult.LoadCharFailure;
         }
 
         public override bool SpellsUseLevelOnly { get { return true; } }
@@ -2523,7 +2667,7 @@ namespace WhereAreWe
             if (!IsValid)
                 return MM45Side.Unknown;
 
-            if (ReadByte(Memory.WorldSide) == 0)
+            if (ReadByte(m_germanDosShift == 0 ? Memory.WorldSide : Memory.WorldSide3) == 0)
                 return MM45Side.Clouds;
 
             return MM45Side.Darkside;
@@ -2536,6 +2680,9 @@ namespace WhereAreWe
 
         public MM45Side GetMonsterSide()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MM45Side)Extended.ScummVmBridge.MonsterSideNative(this);
+
             if (!IsValid)
                 return MM45Side.Unknown;
 
@@ -2547,11 +2694,17 @@ namespace WhereAreWe
 
         public byte GetMapSide()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (byte)Extended.ScummVmBridge.Side(this);
+
             return ReadByte(Memory.WorldSide3);
         }
 
         public override int GetCurrentMapIndex()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.MapIndex(this);
+
             if (!IsValid)
                 return -1;
 
@@ -2562,6 +2715,9 @@ namespace WhereAreWe
 
         public LocationInformation GetLocationForce()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (LocationInformation)Extended.ScummVmBridge.Location(this);
+
             if (!IsValid)
                 return LocationInformation.Empty;
 
@@ -2624,6 +2780,9 @@ namespace WhereAreWe
 
         public override MapData GetMapData(bool bIncludeStrings, int iMapIndex)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.MapDataNative(this, bIncludeStrings, iMapIndex);
+
             if (!IsValid)
                 return null;
 
@@ -2698,6 +2857,9 @@ namespace WhereAreWe
 
         private MainState GetMainState()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MainState)Extended.ScummVmBridge.MainStateNative(this);
+
             UInt16 state1 = ReadUInt16(Memory.GameState1);
             UInt16 state2 = ReadUInt16(Memory.GameState2);
             UInt16 state3 = ReadUInt16(Memory.GameState3);
@@ -2815,6 +2977,9 @@ namespace WhereAreWe
 
         private MM45GameState ReadMM45GameState()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MM45GameState)Extended.ScummVmBridge.GameStateNative(this);
+
             if (m_gsCurrent != null && m_gsCurrent.ReadTime.AddMilliseconds(50) > DateTime.Now)
                 return m_gsCurrent as MM45GameState;     // Don't spam the game state from different windows
 
@@ -2882,6 +3047,9 @@ namespace WhereAreWe
 
         public override bool SetLocation(Point ptLocation)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetPosition(this, ptLocation);
+
             if (!IsValid)
                 return false;
 
@@ -2902,8 +3070,16 @@ namespace WhereAreWe
             return bytes;
         }
 
+        public override bool SetActiveEffect(MMEffectTag effect)
+        {
+            return Extended.ScummVmBridge.IsScumm(this) && Extended.ScummVmBridge.SetActiveEffectNative(this, effect);
+        }
+
         public MMActiveEffects GetActiveEffects()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MMActiveEffects)Extended.ScummVmBridge.ActiveEffectsNative(this);
+
             MMActiveEffects effects = new MMActiveEffects();
 
             if (!IsValid)
@@ -2914,6 +3090,9 @@ namespace WhereAreWe
 
         public override Point GetPartyPosition()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (Point)Extended.ScummVmBridge.PartyPosition(this);
+
             if (!IsValid)
                 return Global.NullPoint;
 
@@ -2925,11 +3104,17 @@ namespace WhereAreWe
 
         public int GetMonsterCount()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.MonsterCountNative(this);
+
             return ReadByte(Memory.NumMonsters);
         }
 
         public override MonsterLocations GetMonsterLocations(bool bForceNew = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MonsterLocations)Extended.ScummVmBridge.MonsterLocationsNative(this);
+
             if (!IsValid)
                 return null;
 
@@ -2961,6 +3146,9 @@ namespace WhereAreWe
 
         public override EncounterInfo GetEncounterInfo(bool bForceNew = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (EncounterInfo)Extended.ScummVmBridge.EncounterInfoNative(this);
+
             MM45Side side = GetMonsterSide();
             if (side != m_lastSide)
             {
@@ -3026,6 +3214,9 @@ namespace WhereAreWe
 
         public bool SetMonsterInfo(MM45Monster monster)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.SetExistingMonsterNative(this, monster);
+
             if (monster == null)
                 return false;
 
@@ -3058,6 +3249,9 @@ namespace WhereAreWe
         {
             if (!IsValid)
                 return false;
+
+            if (!CanWriteGameMemory)
+                return EditGermanDosActiveMapCartography(action);
 
             byte[] bytes = new byte[32] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
@@ -3128,6 +3322,47 @@ namespace WhereAreWe
             return false;
         }
 
+        private bool EditGermanDosActiveMapCartography(MapCartography.EditAction action)
+        {
+            if (action != MapCartography.EditAction.FillSingle && action != MapCartography.EditAction.ClearSingle)
+                return false;
+
+            int mapIndex = GetCurrentMapIndex();
+            Size dimensions = GetCurrentMapDimensions();
+            var addresses = new List<int> { Memory.MapCartography1 };
+            if (dimensions.Width == 32)
+                addresses.Add(Memory.MapCartography2);
+            if (dimensions.Height == 32)
+                addresses.Add(Memory.MapCartography3);
+            if (dimensions.Width == 32 && dimensions.Height == 32)
+                addresses.Add(Memory.MapCartography4);
+
+            var original = new byte[addresses.Count][];
+            for (int i = 0; i < addresses.Count; i++)
+            {
+                original[i] = new byte[32];
+                if (!ReadOffset(addresses[i], original[i]))
+                    return false;
+            }
+
+            var replacement = new byte[32];
+            if (action == MapCartography.EditAction.FillSingle)
+                for (int i = 0; i < replacement.Length; i++)
+                    replacement[i] = 0xff;
+
+            for (int i = 0; i < addresses.Count; i++)
+            {
+                if (GetCurrentMapIndex() == mapIndex && WriteOffset(addresses[i], replacement))
+                    continue;
+
+                for (int restored = i; restored >= 0 && GetCurrentMapIndex() == mapIndex; restored--)
+                    WriteOffset(addresses[restored], original[restored]);
+                return false;
+            }
+
+            return true;
+        }
+
         private UInt32 GetPointer(long offset)
         {
             return ReadUInt32(offset) * 16 + 32;
@@ -3143,6 +3378,9 @@ namespace WhereAreWe
 
         public override MemoryBytes GetScriptBytes()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MemoryBytes)Extended.ScummVmBridge.ScriptBytesNative(this);
+
             if (m_offsetFoundBlock == Memory.MainSearchNonSVN1)
                 return ReadOffset(Memory.ScriptsNonSVN1 - m_offsetFoundBlock, ReadUInt16(Memory.ScriptsLength));
 
@@ -3169,6 +3407,9 @@ namespace WhereAreWe
 
         public override string GetMapStrings(bool bRaw = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.MapStringsNative(this, bRaw);
+
             if (!IsValid)
                 return null;
 
@@ -3185,6 +3426,9 @@ namespace WhereAreWe
 
         public override List<int> GetMonsterIndices()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (List<int>)Extended.ScummVmBridge.ScriptMonsterIndicesNative(this);
+
             int iNumMonsters = GetMonsterCount();
 
             List<int> list = new List<int>(iNumMonsters);
@@ -3197,6 +3441,9 @@ namespace WhereAreWe
 
         public override List<ScriptString> GetScriptStrings()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (List<ScriptString>)Extended.ScummVmBridge.ScriptStringsNative(this);
+
             return MM45MazeStrings(GetMemoryAtPointer(Memory.StringsPointer, Memory.StringsLength));
         }
 
@@ -3208,7 +3455,8 @@ namespace WhereAreWe
 
         public override GameScripts GetScripts(MemoryBytes bytes)
         {
-            return new MM45Scripts(GetSpecialSquares(bytes));
+            var scripts = new MM45Scripts(GetSpecialSquares(bytes));
+            return (GameScripts)Extended.ScummVmBridge.RegisterNativeScripts(scripts, this);
         }
 
         public Dictionary<Point, List<MM345SpecialSquare>> GetSpecialSquares()
@@ -3231,6 +3479,9 @@ namespace WhereAreWe
 
         public Dictionary<Point, List<MM345SpecialSquare>> GetSpecialSquares(byte[] bytesActions)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (Dictionary<Point, List<MM345SpecialSquare>>)Extended.ScummVmBridge.SpecialSquaresNative(this, bytesActions);
+
             if (!IsValid)
                 return null;
 
@@ -3267,6 +3518,9 @@ namespace WhereAreWe
 
         public override bool SetScriptLine(ScriptLine line)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScriptLineNative(this, line);
+
             if (!IsValid)
                 return false;
 
@@ -3277,6 +3531,9 @@ namespace WhereAreWe
 
         public override bool SetPartyGold(UInt32 gold)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetPartyGold), gold);
+
             if (!IsValid)
                 return false;
 
@@ -3286,6 +3543,9 @@ namespace WhereAreWe
 
         public override bool SetPartyFood(UInt32 food)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetPartyFood), food);
+
             if (!IsValid)
                 return false;
 
@@ -3295,6 +3555,9 @@ namespace WhereAreWe
 
         public override bool SetPartyGems(UInt32 gems)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetPartyGems), gems);
+
             if (!IsValid)
                 return false;
 
@@ -3304,6 +3567,9 @@ namespace WhereAreWe
 
         public override bool SetBankGold(UInt32 gold)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetBankGold), gold);
+
             if (!IsValid)
                 return false;
 
@@ -3313,6 +3579,9 @@ namespace WhereAreWe
 
         public override bool SetBankGems(UInt32 gems)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetBankGems), gems);
+
             if (!IsValid)
                 return false;
 
@@ -3327,6 +3596,9 @@ namespace WhereAreWe
 
         public override bool SetYear(UInt16 year)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetYear), year);
+
             if (!IsValid)
                 return false;
 
@@ -3336,6 +3608,9 @@ namespace WhereAreWe
 
         public override bool SetDay(Byte day)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetDay), day);
+
             if (!IsValid)
                 return false;
 
@@ -3345,6 +3620,9 @@ namespace WhereAreWe
 
         public override bool SetTime(UInt16 minutes)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetScalar(this, nameof(SetTime), minutes);
+
             if (!IsValid)
                 return false;
 
@@ -3370,6 +3648,9 @@ namespace WhereAreWe
 
         public override bool SetTime(UInt16 year, byte day, UInt16 minutes)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetClock(this, year, day, minutes);
+
             if (!IsValid)
                 return false;
 
@@ -3416,6 +3697,12 @@ namespace WhereAreWe
 
         private bool GetMapInfoBytes(out byte[] bytesMapInfo)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+            {
+                bytesMapInfo = (byte[])Extended.ScummVmBridge.MapInfoBytes(this);
+                return bytesMapInfo != null;
+            }
+
             if (!IsValid)
             {
                 bytesMapInfo = null;
@@ -3454,6 +3741,9 @@ namespace WhereAreWe
 
         public override GameInfo GetGameInfo()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (GameInfo)Extended.ScummVmBridge.GameInfo(this);
+
             if (!IsValid)
                 return null;
 
@@ -3469,6 +3759,9 @@ namespace WhereAreWe
 
         public override GameInfo GetGameInfo(GameInfo infoOld)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (GameInfo)Extended.ScummVmBridge.GameInfo(this);
+
             if (!(infoOld is MM45GameInfo))
                 return GetGameInfo();
 
@@ -3506,6 +3799,9 @@ namespace WhereAreWe
 
         public Dictionary<Point, List<MM345VisibleObject>> GetVisibleObjects()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (Dictionary<Point, List<MM345VisibleObject>>)Extended.ScummVmBridge.VisibleObjectsNative(this);
+
             if (!IsValid)
                 return null;
 
@@ -3549,6 +3845,9 @@ namespace WhereAreWe
 
         public override bool SetBeacon(Point ptLocation, int iMap)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetBeaconNative(this, ptLocation, iMap);
+
             if (!IsValid)
                 return false;
 
@@ -3585,7 +3884,7 @@ namespace WhereAreWe
         public override bool SetReadySpell(int iChar, int iSpell)
         {
             MM45PartyInfo party = ReadMM45PartyInfo();
-            if (party == null)
+            if (party == null || iChar < 0 || iChar >= party.NumChars)
                 return false;
 
             MM45Character mmChar = MM45Character.Create(party.Bytes, iChar * party.CharacterSize, GetGameInfo());
@@ -3616,6 +3915,8 @@ namespace WhereAreWe
 
             // Make sure this character can cast this spell
             MM45PartyInfo party = ReadMM45PartyInfo();
+            if (party == null)
+                return false;
 
             for (int iChar = 0; iChar < party.NumChars; iChar++)
             {
@@ -3632,7 +3933,8 @@ namespace WhereAreWe
                 if (iTypeIndex == -1)
                     continue;
 
-                WriteByte(Memory.PartyInfo + iChar * MM45Character.SizeInBytes + MM45.Offsets.ReadySpell, (byte)iTypeIndex);
+                if (!WriteByte(Memory.PartyInfo + iChar * MM45Character.SizeInBytes + MM45.Offsets.ReadySpell, (byte)iTypeIndex))
+                    return false;
             }
 
             return true;
@@ -3642,6 +3944,9 @@ namespace WhereAreWe
 
         public override CharCreationInfo GetCharCreationInfo()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return (CharCreationInfo)Extended.ScummVmBridge.GetNativeCharCreationInfo(this);
+
             if (!IsValid)
                 return null;
 
@@ -3660,6 +3965,9 @@ namespace WhereAreWe
 
         public override bool SetCharCreationInfo(CharCreationInfo info)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return false;
+
             if (!IsValid)
                 return false;
 
@@ -3681,6 +3989,9 @@ namespace WhereAreWe
 
         public override void RefreshRollScreen()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return;
+
             // Exchange Might with Intellect.  This takes a while, so swap the values in memory first to save a swap
             byte[] bytes = new byte[2];
             ReadOffset(Memory.CreationStats, bytes);
@@ -3728,6 +4039,14 @@ namespace WhereAreWe
 
             if (!info.Game.Casting)
                 return info;
+
+            if (Extended.ScummVmBridge.IsScumm(this))
+            {
+                int caster = info.Game.ActingCaster;
+                if (caster >= 0 && caster < info.Game.Location.NumChars && info.Game.ActingIsCaster)
+                    info.Party = ReadMM45PartyInfo();
+                return info;
+            }
 
             info.Party = ReadMM45PartyInfo();
 
@@ -3912,6 +4231,9 @@ namespace WhereAreWe
 
         public override Size GetCurrentMapDimensions()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return GetCurrentMapBytes()?.Size ?? Size.Empty;
+
             byte side = GetMapSide();
             int mapNorth = ReadUInt16(Memory.Map1North) | (side << 8);
             int mapEast = ReadUInt16(Memory.Map1East) | (side << 8);
@@ -3943,6 +4265,9 @@ namespace WhereAreWe
 
         public override bool KillAllMonsters()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.KillAllMonstersNative(this);
+
             if (!IsValid)
                 return false;
 
@@ -3997,6 +4322,9 @@ namespace WhereAreWe
 
         public override bool ResetMonsters()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.ResetMonstersNative(this);
+
             if (!IsValid)
                 return false;
 
@@ -4069,6 +4397,9 @@ namespace WhereAreWe
 
         public override bool ValidateRosterFile()
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.ValidateNativeRoster(this);
+
             // Always reload the roster file, in case the player deleted characters or otherwise putzed with the file
             if (m_mm4Roster != null)
             {
@@ -4144,6 +4475,8 @@ namespace WhereAreWe
         {
             get
             {
+                if (Properties.Settings.Default.UsesScummVm)
+                    return (RosterFile)Extended.ScummVmBridge.CurrentRosterNative(this);
                 if (m_mm4Roster == null || !m_mm4Roster.Valid)
                     return m_mm5Roster;
                 return m_mm4Roster;
@@ -4152,6 +4485,9 @@ namespace WhereAreWe
 
         public override List<Item> GetBackpackFromRoster(int iRosterPosition)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return (List<Item>)Extended.ScummVmBridge.GetNativeRosterBackpack(this, iRosterPosition);
+
             if (!ValidateRosterFile())
                 return null;
 
@@ -4240,6 +4576,9 @@ namespace WhereAreWe
 
         public override SetBackpackResult SetBackpackInRoster(int iRosterPosition, List<Item> items)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return (SetBackpackResult)Extended.ScummVmBridge.SetNativeRosterBackpack(this, iRosterPosition, items);
+
             // Completely overwrites a backpack, including equipped items
             // Also removes the "equipped" status of all items
 
@@ -4273,6 +4612,9 @@ namespace WhereAreWe
 
         public override int StoreBagInRoster(ItemBag bag)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.StoreNativeRosterBag(this, bag);
+
             int iCharacter = MaxInventoryChar;    // last character in the roster
             int iItemsStored = 0;
 
@@ -4347,10 +4689,13 @@ namespace WhereAreWe
             return iItemsStored;
         }
 
-        public override int MaxInventoryChar { get { return 20; } }
+        public override int MaxInventoryChar { get { return Properties.Settings.Default.UsesScummVm ? Extended.ScummVmBridge.NativeRosterCount(this) : 20; } }
 
         public override MapCartography GetCartography()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MapCartography)Extended.ScummVmBridge.Cartography(this);
+
             if (!IsValid)
                 return null;
 
@@ -4381,6 +4726,9 @@ namespace WhereAreWe
 
         public int GetNumChars()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.NumChars(this);
+
             if (!IsValid)
                 return 0;
 
@@ -4525,6 +4873,9 @@ namespace WhereAreWe
 
         public override CureAllInfo GetCureAllInfo(int iCasterAddress, int[] partyAddresses)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (CureAllInfo)Extended.ScummVmBridge.GetCureAllNative(this, iCasterAddress, partyAddresses);
+
             if (!IsValid)
                 return null;
 
@@ -4568,26 +4919,43 @@ namespace WhereAreWe
 
         public override void SetCureAllInfo(CureAllInfo cureAll, int iCasterAddress, int[] partyAddresses)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+            {
+                Extended.ScummVmBridge.SetCureAllNative(this, cureAll, iCasterAddress, partyAddresses);
+                return;
+            }
+
             if (!IsValid)
                 return;
 
-            if (iCasterAddress >= partyAddresses.Length)
+            if (partyAddresses == null || iCasterAddress < 0 || iCasterAddress >= partyAddresses.Length)
                 return;
 
             MM45CureAllInfo info = cureAll as MM45CureAllInfo;
+            if (info == null)
+                return;
+
+            if (m_germanDosShift != 0 && (info.Conditions == null || info.HitPoints == null
+                || info.Conditions.Length != info.HitPoints.Length || info.Conditions.Length > GetNumChars()
+                || partyAddresses[iCasterAddress] < 0 || partyAddresses[iCasterAddress] >= GetNumChars()))
+                return;
 
             for (int i = 0; i < info.Conditions.Length; i++)
             {
-                WriteOffset(Memory.PartyInfo + i * MM45Character.SizeInBytes + MM45.Offsets.Condition, info.Conditions[i].GetBytes());
-                WriteOffset(Memory.PartyInfo + i * MM45Character.SizeInBytes + MM45.Offsets.CurrentHP, BitConverter.GetBytes((Int16)info.HitPoints[i]));
+                if (!WriteOffset(Memory.PartyInfo + i * MM45Character.SizeInBytes + MM45.Offsets.Condition, info.Conditions[i].GetBytes())
+                    || !WriteOffset(Memory.PartyInfo + i * MM45Character.SizeInBytes + MM45.Offsets.CurrentHP, BitConverter.GetBytes((Int16)info.HitPoints[i])))
+                    return;
             }
 
-            WriteOffset(Memory.PartyGems, BitConverter.GetBytes(info.CasterGems));
-            WriteOffset(Memory.PartyInfo + partyAddresses[iCasterAddress] * MM45Character.SizeInBytes + MM45.Offsets.CurrentSP, BitConverter.GetBytes((UInt16)info.CasterSpellPoints));
+            if (WriteOffset(Memory.PartyInfo + partyAddresses[iCasterAddress] * MM45Character.SizeInBytes + MM45.Offsets.CurrentSP, BitConverter.GetBytes((UInt16)info.CasterSpellPoints)))
+                WriteOffset(Memory.PartyGems, BitConverter.GetBytes(info.CasterGems));
         }
 
         public override bool RefreshConditions()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.RefreshNativeConditions(this);
+
             MM45GameState state = ReadMM45GameState();
             switch (state.Main)
             {
@@ -4626,7 +4994,7 @@ namespace WhereAreWe
             MM45GameState state = ReadMM45GameState();
             shops.Screen = state.Subscreen;
             shops.InShop = state.InShop;
-            return shops;
+            return (Shops)Extended.ScummVmBridge.ApplyNativeShopScreen(shops, this);
         }
 
         public MM45Shops GetShopItems()
@@ -4650,15 +5018,17 @@ namespace WhereAreWe
             if (!ReadOffset(Memory.CurrentStoreWeapons, bytesCurrent))
                 return null;
 
-            if (m_lastShops != null && m_lastShops.CompareBytes(bytesCloud, bytesDark, bytesCurrent))
-                return m_lastShops;
+            if (m_lastShops == null || !m_lastShops.CompareBytes(bytesCloud, bytesDark, bytesCurrent))
+                m_lastShops = new MM45Shops(Memory.CloudsideStore1, bytesCloud, Memory.DarksideStore1, bytesDark, Memory.CurrentStoreWeapons, bytesCurrent);
 
-            m_lastShops = new MM45Shops(Memory.CloudsideStore1, bytesCloud, Memory.DarksideStore1, bytesDark, Memory.CurrentStoreWeapons, bytesCurrent);
-            return m_lastShops;
+            return (MM45Shops)Extended.ScummVmBridge.RegisterNativeShopItems(m_lastShops, this);
         }
 
         public override bool SetShopItem(ShopItem item)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.SetShopItemNative(this, item);
+
             if (!(item.Item is MM45Item))
                 return false;
 
@@ -4699,6 +5069,9 @@ namespace WhereAreWe
 
         public override QuestInfo GetQuestInfo(QuestInfo lastInfo = null, int iOverrideCharAddress = -1, bool bAllowSelectionDialog = false)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (QuestInfo)Extended.ScummVmBridge.QuestInfoForCharacter(this, iOverrideCharAddress);
+
             if (!IsValid)
                 return null;
 
@@ -4812,6 +5185,9 @@ namespace WhereAreWe
 
         public override byte[] GetMonsterBytes()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (byte[])Extended.ScummVmBridge.MonsterBytesNative(this);
+
             MemoryStream ms = new MemoryStream();
             int iNumMonsters = GetMonsterCount();
             MemoryBytes monsters = ReadOffset(Memory.MonsterPositions, iNumMonsters * 20);
@@ -4905,13 +5281,14 @@ namespace WhereAreWe
             if (awards == null || awards.Length < MM45.Offsets.AwardsLength)
                 return false;
 
-            if (iCharIndex < 0 || iCharIndex > GetNumChars())
+            if (iCharIndex < 0 || iCharIndex >= GetNumChars())
                 return false;
 
             return WriteOffset(Memory.PartyInfo + (iCharIndex * MM45Character.SizeInBytes) + MM45.Offsets.Awards, awards);
         }
 
         public override bool HasCartography { get { return true; } }
+        public override bool CartographyEditableGlobally { get { return CanWriteGameMemory; } }
 
         private int GetCartographyAddress(int x, int y)
         {
@@ -4927,6 +5304,9 @@ namespace WhereAreWe
 
         public override bool IsExplored(int x, int y)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.Explored(this, x, y) > 0;
+
             // Should be faster than GetCartography().IsBitSet() for a single square
 
             if (!IsValid)
@@ -4942,6 +5322,9 @@ namespace WhereAreWe
 
         public override bool ToggleCartography(Point pt, Toggle toggle)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.ChangeCartography(this, pt, (int)toggle);
+
             if (!IsValid)
                 return false;
 
@@ -5048,6 +5431,9 @@ namespace WhereAreWe
 
         public override bool TradeBackpacks(int iCharAddress1, int iCharAddress2)
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return Extended.ScummVmBridge.TradeBackpacksNative(this, iCharAddress1, iCharAddress2);
+
             // Backpacks can only be traded if both characters have enough capacity to make the trade
             // This includes all four item types (weapons, armor, accessories, misc)
 
@@ -5149,6 +5535,9 @@ namespace WhereAreWe
 
         public override bool SkipIntroductions(int iTimeout = 5000)
         {
+            if (Properties.Settings.Default.UsesScummVm)
+                return Extended.ScummVmBridge.SkipNativeIntroductions(this, iTimeout);
+
             DateTime dtStart = DateTime.Now;
             while ((DateTime.Now - dtStart).TotalMilliseconds < iTimeout)
             {
@@ -5204,6 +5593,9 @@ namespace WhereAreWe
 
         public override MapBytes GetCurrentMapBytes()
         {
+            if (Extended.ScummVmBridge.IsScumm(this))
+                return (MapBytes)Extended.ScummVmBridge.CurrentMapBytes(this);
+
             Size sz = GetCurrentMapDimensions();
 
             if (sz.Width == 32 && sz.Height == 32)
@@ -5212,10 +5604,10 @@ namespace WhereAreWe
                 MemoryBytes appearance2 = ReadOffset(Memory.MapAppearance2, 512);
                 MemoryBytes appearance3 = ReadOffset(Memory.MapAppearance3, 512);
                 MemoryBytes appearance4 = ReadOffset(Memory.MapAppearance4, 512);
-                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 512);
-                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 512);
-                MemoryBytes attributes3 = ReadOffset(Memory.MapAttributes3, 512);
-                MemoryBytes attributes4 = ReadOffset(Memory.MapAttributes4, 512);
+                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 256);
+                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 256);
+                MemoryBytes attributes3 = ReadOffset(Memory.MapAttributes3, 256);
+                MemoryBytes attributes4 = ReadOffset(Memory.MapAttributes4, 256);
                 if (appearance1 == null || appearance2 == null || appearance3 == null || appearance4 == null || 
                     attributes1 == null || attributes2 == null || attributes3 == null || attributes4 == null)
                     return null;
@@ -5228,8 +5620,8 @@ namespace WhereAreWe
             {
                 MemoryBytes appearance1 = ReadOffset(Memory.MapAppearance1, 512);
                 MemoryBytes appearance2 = ReadOffset(Memory.MapAppearance2, 512);
-                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 512);
-                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 512);
+                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 256);
+                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 256);
                 if (appearance1 == null || appearance2 == null ||
                     attributes1 == null || attributes2 == null)
                     return null;
@@ -5242,8 +5634,8 @@ namespace WhereAreWe
             {
                 MemoryBytes appearance1 = ReadOffset(Memory.MapAppearance1, 512);
                 MemoryBytes appearance2 = ReadOffset(Memory.MapAppearance2, 512);
-                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 512);
-                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 512);
+                MemoryBytes attributes1 = ReadOffset(Memory.MapAttributes1, 256);
+                MemoryBytes attributes2 = ReadOffset(Memory.MapAttributes2, 256);
                 if (appearance1 == null || appearance2 == null ||
                     attributes1 == null || attributes2 == null)
                     return null;
@@ -5254,7 +5646,7 @@ namespace WhereAreWe
             }
 
             MemoryBytes app1 = ReadOffset(Memory.MapAppearance1, 512);
-            MemoryBytes attr1 = ReadOffset(Memory.MapAttributes1, 512);
+            MemoryBytes attr1 = ReadOffset(Memory.MapAttributes1, 256);
             if (app1 == null || attr1 == null)
                 return null;
 

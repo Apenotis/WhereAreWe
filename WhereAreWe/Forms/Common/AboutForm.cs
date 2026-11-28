@@ -25,7 +25,7 @@ namespace WhereAreWe
         private void AboutForm_Load(object sender, EventArgs e)
         {
             pbIcon.Image = new Icon(Properties.Resources.iconWhereAreWe, 48, 48).ToBitmap();
-            labelVersion.Text = String.Format("Verson {0}", Global.Version);
+            Extended.ReleaseInfo.ApplyAbout(this, Extended.GermanUi.IsGerman);
         }
     }
 }
