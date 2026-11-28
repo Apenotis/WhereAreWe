@@ -41,3 +41,30 @@ See the [changelog](WhereAreWe/Extensions/Changes.en.html) for the full list. Th
 To build on Windows, open WhereAreWe.sln in Visual Studio with the .NET desktop development workload and the .NET Framework 4.8 Developer Pack. Build the WhereAreWe project in Release for x64.
 
 Original project by Eric VanHeest. [MIT License](LICENSE).
+
+## Bilder / Screenshots
+
+### Karte / Map
+
+<details>
+<summary>Beispielkarte von Vertigo anzeigen / Show the sample map of Vertigo</summary>
+
+![Vertigo im Kartenbuch von WhereAreWe / Vertigo in the WhereAreWe map book](docs/screenshots/vertigo-map.png)
+
+</details>
+
+### Reisespiegel / Travel mirror
+
+Flußstadt ist ausgewählt. Das Fenster zeigt den Zielnamen für die deutsche Spielversion und den Ankunftspunkt.
+
+Flußstadt is selected. The window shows the destination name used by the German game and the arrival point.
+
+![Reisespiegel mit ausgewählter Flußstadt / Travel mirror with Flußstadt selected](docs/screenshots/travel-mirror.png)
+
+### Spielprofil / Game profile
+
+World of Xeen mit ScummVM 2026.4.0 x64. Die Auswahl wird für den nächsten Start gespeichert.
+
+World of Xeen with ScummVM 2026.4.0 x64. The selection is saved for the next launch.
+
+![Spielprofil mit World of Xeen und ScummVM / Game profile with World of Xeen and ScummVM](docs/screenshots/game-profile.png)
