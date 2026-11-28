@@ -55,7 +55,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             var features = new byte[DungeonGeometry.WallFlagCount];
             Buffer.BlockCopy(data, layout.WallFlagsOffset, flags, 0, WallTableSize);
             Buffer.BlockCopy(data, layout.WallFeaturesOffset, features, 0, WallTableSize);
-            return new DungeonGeometry(blocks, flags, features);
+            return new DungeonGeometry(blocks, flags, features, darkMoon: layout.DarkMoon);
         }
 
         internal EobCharacter[] ReadParty()

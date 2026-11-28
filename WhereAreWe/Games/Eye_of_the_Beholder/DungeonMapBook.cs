@@ -11,6 +11,12 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly int levelCount;
         private readonly string title;
         private const int NeutralLeverMarkerBase = 65536;
+        private const int TileMarkerStride = 8;
+        private const int WallMarkersPerLevel = DungeonPosition.GridSize * DungeonPosition.GridSize * 4;
+        private const int NicheMarkerBase = NeutralLeverMarkerBase + WallMarkersPerLevel;
+        private const int InteractiveMarkerBase = NicheMarkerBase + WallMarkersPerLevel;
+        private readonly Dictionary<int, Dictionary<int, DungeonTileFeature>> tileMarkers =
+            new Dictionary<int, Dictionary<int, DungeonTileFeature>>();
         private readonly Dictionary<int, DungeonGeometry> levels = new Dictionary<int, DungeonGeometry>();
 
         private readonly Dictionary<int, Dictionary<int, DungeonWallFeature>> wallMarkers =
@@ -63,9 +69,28 @@ namespace WhereAreWe.EyeOfTheBeholder
             return true;
         }
 
-        internal DungeonWallFeature WallFeatureAt(int level, Point tile, DungeonFacing facing) =>
-            wallMarkers.TryGetValue(level, out var markers)
-            && markers.TryGetValue(MarkerKey(tile, facing), out var feature) ? feature : DungeonWallFeature.None;
+        internal DungeonWallFeature WallFeatureAt(int level, Point tile, DungeonFacing facing)
+        {
+            if (!IsVisited(level, tile))
+                return DungeonWallFeature.None;
+            var geometry = GetGeometry(level);
+            if (geometry != null && geometry.HasWallFeatures)
+                return geometry.FeatureAt(tile, facing);
+            return wallMarkers.TryGetValue(level, out var markers)
+                && markers.TryGetValue(MarkerKey(tile, facing), out var feature) ? feature : DungeonWallFeature.None;
+        }
+
+        internal DungeonTileFeature TileFeatureAt(int level, Point tile)
+        {
+            if (!IsVisited(level, tile))
+                return DungeonTileFeature.None;
+            var geometry = GetGeometry(level);
+            if (geometry != null && geometry.HasTileFeatures)
+                return geometry.TileFeatureAt(tile);
+            int block = tile.Y * DungeonPosition.GridSize + tile.X;
+            return tileMarkers.TryGetValue(level, out var markers) && markers.TryGetValue(block, out var feature)
+                ? feature : DungeonTileFeature.None;
+        }
 
         internal MapNote NoteAt(int level, Point tile) =>
             savedSheets.TryGetValue(level, out var sheet) ? sheet.NoteAtPoint(tile) : null;
@@ -114,12 +139,28 @@ namespace WhereAreWe.EyeOfTheBeholder
             foreach (var entry in replacement)
             {
                 savedSheets.Add(entry.Key, entry.Value);
+                var floorMarkers = new Dictionary<int, DungeonTileFeature>();
+                foreach (string value in (entry.Value.EobTileMarkers ?? "").Split(','))
+                {
+                    const int blockCount = DungeonPosition.GridSize * DungeonPosition.GridSize;
+                    if (!int.TryParse(value, out int packed) || packed <= 0 || packed >= blockCount * TileMarkerStride)
+                        continue;
+                    int feature = packed % TileMarkerStride;
+                    if (feature > 0 && feature <= (int)DungeonTileFeature.WallOfForce)
+                        floorMarkers[packed / TileMarkerStride] = (DungeonTileFeature)feature;
+                }
+                if (floorMarkers.Count > 0)
+                    tileMarkers.Add(entry.Key, floorMarkers);
                 var markers = new Dictionary<int, DungeonWallFeature>();
                 foreach (string value in (entry.Value.EobWallMarkers ?? "").Split(','))
                 {
                     if (!int.TryParse(value, out int packed))
                         continue;
-                    if (packed >= NeutralLeverMarkerBase && packed < NeutralLeverMarkerBase + 32 * 32 * 4)
+                    if (packed >= InteractiveMarkerBase && packed < InteractiveMarkerBase + WallMarkersPerLevel)
+                        markers[packed - InteractiveMarkerBase] = DungeonWallFeature.InteractiveObject;
+                    else if (packed >= NicheMarkerBase && packed < InteractiveMarkerBase)
+                        markers[packed - NicheMarkerBase] = DungeonWallFeature.Niche;
+                    else if (packed >= NeutralLeverMarkerBase && packed < NicheMarkerBase)
                         markers[packed - NeutralLeverMarkerBase] = DungeonWallFeature.Lever;
                     else if (packed > 0 && packed < 32 * 32 * 16 && (packed & 3) != 0)
                         markers[packed / 4] = (DungeonWallFeature)(packed & 3);
@@ -136,6 +177,7 @@ namespace WhereAreWe.EyeOfTheBeholder
                 sheet.Dispose();
             savedSheets.Clear();
             wallMarkers.Clear();
+            tileMarkers.Clear();
         }
 
         internal DungeonEdge EdgeAt(int level, Point tile, DungeonFacing direction)
@@ -188,10 +230,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                 sheet.GameMapIndex = level;
                 sheet.SortIndex = level;
                 sheet.GridStreamChanged = true;
-                if (wallMarkers.TryGetValue(level, out var markers))
-                    sheet.EobWallMarkers = string.Join(",", System.Linq.Enumerable.Select(markers,
-                        marker => marker.Value == DungeonWallFeature.Lever ? NeutralLeverMarkerBase + marker.Key
-                            : marker.Key * 4 + (int)marker.Value));
+                var edgeMarkers = new List<int>();
+                var floorMarkers = new List<int>();
                 bool hasVisitedTiles = false;
                 for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
@@ -204,6 +244,21 @@ namespace WhereAreWe.EyeOfTheBeholder
                         continue;
 
                     hasVisitedTiles = true;
+                    for (int side = 0; side < Directions.Length; side++)
+                    {
+                        var facing = (DungeonFacing)side;
+                        var marker = WallFeatureAt(level, tile, facing);
+                        if (marker == DungeonWallFeature.None)
+                            continue;
+                        int key = MarkerKey(tile, facing);
+                        edgeMarkers.Add(marker == DungeonWallFeature.Lever ? NeutralLeverMarkerBase + key
+                            : marker == DungeonWallFeature.InteractiveObject ? InteractiveMarkerBase + key
+                            : marker == DungeonWallFeature.Niche ? NicheMarkerBase + key
+                            : key * 4 + (int)marker);
+                    }
+                    var feature = TileFeatureAt(level, tile);
+                    if (feature != DungeonTileFeature.None)
+                        floorMarkers.Add((y * size + x) * TileMarkerStride + (int)feature);
                     if (geometry == null)
                         continue;
                     for (int i = 0; i < Directions.Length; i++)
@@ -213,6 +268,8 @@ namespace WhereAreWe.EyeOfTheBeholder
                             : edge == DungeonEdge.DoorOpen ? openDoor : open);
                     }
                 }
+                sheet.EobWallMarkers = string.Join(",", edgeMarkers);
+                sheet.EobTileMarkers = string.Join(",", floorMarkers);
                 if (hasVisitedTiles || sheet.GetAllNotes().Length > 0)
                     sheets.Add(sheet);
                 else

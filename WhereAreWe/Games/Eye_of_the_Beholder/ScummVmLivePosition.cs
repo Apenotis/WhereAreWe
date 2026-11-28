@@ -126,7 +126,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             var features = new byte[DungeonGeometry.WallFlagCount];
             bool hasFeatures = ReadPointer(engine + SpecialWallTypesPointer, pointers, out long featureAddress)
                 && TryRead(featureAddress, features);
-            geometry = new DungeonGeometry(blocks, flags, hasFeatures ? features : null);
+            geometry = new DungeonGeometry(blocks, flags, hasFeatures ? features : null, darkMoon: darkMoon);
             return true;
         }
 

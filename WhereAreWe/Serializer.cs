@@ -81,6 +81,8 @@ namespace WhereAreWe
                 nodeSheet.Attributes.Append(doc.CreateAttribute("gameIndex")).Value = String.Format("{0}", sheet.GameMapIndex);
                 if (!String.IsNullOrEmpty(sheet.EobWallMarkers))
                     nodeSheet.Attributes.Append(doc.CreateAttribute("eobWallMarkers")).Value = sheet.EobWallMarkers;
+                if (!String.IsNullOrEmpty(sheet.EobTileMarkers))
+                    nodeSheet.Attributes.Append(doc.CreateAttribute("eobTileMarkers")).Value = sheet.EobTileMarkers;
 
                 if (sheet.Sections != null && sheet.Sections.Length > 0)
                 {
@@ -353,6 +355,7 @@ namespace WhereAreWe
                     sheet.Title = e.Attributes["title"].Value;
                     sheet.SheetNote = strSheetNote;
                     sheet.EobWallMarkers = e.GetAttribute("eobWallMarkers");
+                    sheet.EobTileMarkers = e.GetAttribute("eobTileMarkers");
                     sheet.UnvisitedBitmapFile = strCustomUnvisited;
                     sheet.UnvisitedGrid = rcCustomGrid;
                     sheet.UnvisitedCrop = rcCustomCrop;

@@ -39,6 +39,7 @@ namespace WhereAreWe
         public int GameMapIndex = -1;
         public string SheetNote;
         internal string EobWallMarkers;
+        internal string EobTileMarkers;
         public MapSection[] Sections = null;
         private string m_strUnvisitedBitmapFile = String.Empty;
         public bool UseUnvisitedBitmap = false;

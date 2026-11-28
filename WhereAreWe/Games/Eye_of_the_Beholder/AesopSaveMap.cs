@@ -96,14 +96,14 @@ namespace WhereAreWe.EyeOfTheBeholder
             flags[8] = 1;
             flags[10] = 8;
             flags[11] = 9;
-            AddLiveFeatures(cells, objects, level, walls, stride);
-            return new DungeonGeometry(walls, flags, features, distinguishOpenDoors: true);
+            var floorFeatures = objects >= 0x3000 ? new DungeonTileFeature[MapSize] : null;
+            if (floorFeatures != null)
+                AddLiveFeatures(cells, objects, level, walls, stride, floorFeatures);
+            return new DungeonGeometry(walls, flags, features, distinguishOpenDoors: true, floorFeatures: floorFeatures);
         }
 
-        private static void AddLiveFeatures(byte[] guest, int objects, int level, byte[] walls, int stride)
+        private static void AddLiveFeatures(byte[] guest, int objects, int level, byte[] walls, int stride, DungeonTileFeature[] floorFeatures)
         {
-            if (objects < 0x3000)
-                return;
             int end = Math.Min(guest.Length, objects + 0x8000);
             for (int entry = objects - 0x3000; entry <= end - 16; entry += 16)
             {
@@ -113,7 +113,19 @@ namespace WhereAreWe.EyeOfTheBeholder
                 bool door = objectClass >= 2208 && objectClass <= 2229 && (objectClass - 2208) % 3 == 0;
                 bool button = objectClass >= 2268 && objectClass <= 2280 && (objectClass - 2268) % 3 == 0;
                 bool lever = objectClass >= 2244 && objectClass <= 2262 && (objectClass - 2244) % 3 == 0;
-                if (!door && !button && !lever)
+                // EYE.RES class entries for the visible mausoleum and marble floor objects.
+                DungeonTileFeature floorFeature;
+                switch (objectClass)
+                {
+                    case 2307:
+                    case 2319: floorFeature = DungeonTileFeature.StairsUp; break;
+                    case 2304:
+                    case 2310: floorFeature = DungeonTileFeature.StairsDown; break;
+                    case 2235: floorFeature = DungeonTileFeature.PressurePlate; break;
+                    case 2289: floorFeature = DungeonTileFeature.Pit; break;
+                    default: floorFeature = DungeonTileFeature.None; break;
+                }
+                if (!door && !button && !lever && floorFeature == DungeonTileFeature.None)
                     continue;
                 int record = BitConverter.ToUInt16(guest, entry) * 16 + 2;
                 if (record <= 2 || record > guest.Length - 12 || guest[record + 4] != level ||
@@ -126,6 +138,12 @@ namespace WhereAreWe.EyeOfTheBeholder
                 int block = y * DungeonPosition.GridSize + x;
                 int facings = guest[record + 5] & 0xf;
                 bool disabled = (guest[record + 11] & 0x80) != 0;
+                if (floorFeature != DungeonTileFeature.None)
+                {
+                    if (!disabled)
+                        floorFeatures[block] = floorFeature;
+                    continue;
+                }
                 if (!door && (facings == 0xf || disabled))
                     continue;
                 for (int direction = 0; direction < 4; direction++)

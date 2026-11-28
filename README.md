@@ -30,6 +30,8 @@ Getestet mit **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**, jeweils m
 - **Gruppe** zeigt Klasse, Stufe, Trefferpunkte, Rüstungsklasse, Zustände, Inventar und vorbereitete Zauber.
 - **Begegnungen** zeigt Gegner aus dem aktuellen Sichtbereich mit Richtung, Entfernung und Trefferpunkten.
 
+Die Karten aller drei Teile zeigen erkannte Treppen, Druckplatten und sichtbare Fallgruben auf erkundeten Feldern. Die Legende erklärt die Symbole, der Tooltip zeigt Feldkoordinaten und Notizen. Kräftige Wände heben die Gänge vom Raster ab. Teil I und II markieren auch Wandobjekte, Nischen und Teleporter, und Teil II zeigt Kraftwände. Kartenbücher speichern die Wand- und Bodensymbole. Teil III erkennt diese Objekte in der laufenden DOSBox-Partie.
+
 ### Eye of the Beholder II und III
 
 - **II – The Legend of Darkmoon** unterstützt **DOSBox 0.74-3** und **ScummVM 2026.4.0 (Windows x64)**. Geprüft wurden die englische DOS-Ausgabe 1.0 und die deutsche DOS-Ausgabe 1.6. Verfügbar sind Live-Karte, Gruppenübersicht, Inventar, Zauber, sichtbare Begegnungen und Spielstandimport.
@@ -65,6 +67,8 @@ Tested with **DOSBox 0.74-3** and **ScummVM 2026.4.0 (Windows x64)**, each with 
 - Use **Open map book** to continue mapping in a saved EOB1 map book.
 - **Party** shows class, level, hit points, armor class, conditions, inventory, and prepared spells.
 - **Encounters** shows enemies in the current view with direction, distance, and hit points.
+
+Maps for all three games show recognized stairs, pressure plates, and visible pits on explored tiles. The legend explains the symbols, and tooltips show tile coordinates and notes. High-contrast walls separate corridors from the grid. The first two games also mark wall objects, niches, and teleporters, and the second game shows walls of force. Map books preserve wall and floor symbols. Game III detects these objects during a live DOSBox session.
 
 ### Eye of the Beholder II and III
 
