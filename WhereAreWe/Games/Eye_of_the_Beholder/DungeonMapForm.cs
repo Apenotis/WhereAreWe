@@ -17,6 +17,8 @@ namespace WhereAreWe.EyeOfTheBeholder
         private readonly Button export = new Button { AutoSize = true, Enabled = false };
         private readonly Timer liveTimer = new Timer { Interval = 100 };
         private ScummVmLivePosition live;
+        private EobPartyForm partyForm;
+        private long nextPartyRead;
         private string bookPath;
         private bool notesChanged;
         private bool tracking;
@@ -53,6 +55,9 @@ namespace WhereAreWe.EyeOfTheBeholder
             var search = new Button { Text = Local("Notizen suchen…", "Find notes…"), AutoSize = true };
             search.Click += FindNotes;
             toolbar.Controls.Add(search);
+            var party = new Button { Text = Local("Gruppe…", "Party…"), AutoSize = true };
+            party.Click += ShowParty;
+            toolbar.Controls.Add(party);
             liveTimer.Tick += (sender, args) => PollLive();
             status.Margin = new Padding(5, 8, 3, 3);
             status.Text = Local("Positionsimport aus ScummVM-Spielständen", "Position import from ScummVM saves");
@@ -153,10 +158,12 @@ namespace WhereAreWe.EyeOfTheBeholder
             if (live != null && live.TryReadMap(out var position, out var geometry))
             {
                 ShowPosition(position, geometry, true);
+                RefreshParty();
                 return;
             }
             live?.Dispose();
             live = null;
+            RefreshParty();
             status.Text = Local("Warte auf die laufende Partie…", "Waiting for the running game…");
             if (tracking && !connecting && DateTime.UtcNow >= nextDiscovery)
                 DiscoverLive();
@@ -168,6 +175,7 @@ namespace WhereAreWe.EyeOfTheBeholder
             liveTimer.Stop();
             live?.Dispose();
             live = null;
+            RefreshParty();
         }
 
         protected override void Dispose(bool disposing)
@@ -179,6 +187,28 @@ namespace WhereAreWe.EyeOfTheBeholder
                 mapBook.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        private void ShowParty(object sender, EventArgs e)
+        {
+            if (partyForm == null || partyForm.IsDisposed)
+                partyForm = new EobPartyForm(german);
+            if (!partyForm.Visible)
+                partyForm.Show(this);
+            nextPartyRead = 0;
+            RefreshParty();
+            partyForm.Activate();
+        }
+
+        private void RefreshParty()
+        {
+            if (partyForm == null || partyForm.IsDisposed || !partyForm.Visible)
+                return;
+            long now = Stopwatch.GetTimestamp();
+            if (live != null && now < nextPartyRead)
+                return;
+            nextPartyRead = now + Stopwatch.Frequency / 3;
+            partyForm.UpdateParty(live?.ReadParty());
         }
 
         private string LevelTitle(int level) => string.Format(Local("Ebene {0}", "Level {0}"), level);

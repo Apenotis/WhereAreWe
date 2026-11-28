@@ -104,6 +104,21 @@ namespace WhereAreWe.EyeOfTheBeholder
             return true;
         }
 
+        internal EobCharacter[] ReadParty()
+        {
+            if (!TryReadPosition(out long engine, out _))
+                return null;
+
+            var pointer = new byte[8];
+            var records = new byte[EobCharacter.Count * EobCharacter.NativeSize];
+            // EoBCoreEngine initializes this pointer with six native EoBCharacter records.
+            if (!ReadPointer(engine + 0x3230, pointer, out long characters) || !TryRead(characters, records)
+                || !TryReadPosition(out long confirmedEngine, out _) || confirmedEngine != engine)
+                return null;
+
+            return EobCharacter.ReadNative(records);
+        }
+
         private bool TryReadPosition(out long engine, out DungeonPosition position)
         {
             position = null;
